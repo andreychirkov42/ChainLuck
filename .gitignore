@@ -10,7 +10,8 @@ contracts/coverage.json
 contracts/typechain-types/
 
 backend/bin/
-backend/*.db
+*.db
+*.db-*
 *.out
 
 frontend/dist/
