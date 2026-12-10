@@ -123,6 +123,8 @@ func TestRunReturnsNodeErrors(t *testing.T) {
 			t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "croupier.db"))
 			if err := run(); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("run() error = %v, want %s", err, tc.want)
+			} else if strings.Contains(err.Error(), "test failure") {
+				t.Fatal("node response exposed in error")
 			}
 		})
 	}
@@ -130,8 +132,22 @@ func TestRunReturnsNodeErrors(t *testing.T) {
 
 func TestRunRejectsInvalidNodeURL(t *testing.T) {
 	t.Setenv("RPC_URL", "://invalid")
-	if err := run(); err == nil {
-		t.Fatal("run() accepted invalid URL")
+	if err := run(); err == nil || !strings.Contains(err.Error(), "RPC_URL") {
+		t.Fatalf("run() error = %v, want RPC_URL validation error", err)
+	}
+}
+
+func TestRunRejectsInvalidDatabasePathBeforeContactingNode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("node contacted with invalid settings")
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+	t.Setenv("RPC_URL", server.URL)
+	t.Setenv("DB_PATH", ":memory:")
+
+	if err := run(); err == nil || !strings.Contains(err.Error(), "DB_PATH") {
+		t.Fatalf("run() error = %v, want DB_PATH validation error", err)
 	}
 }
 
@@ -144,10 +160,10 @@ func TestRunReturnsDatabaseError(t *testing.T) {
 }
 
 func TestCreateAndSaveSecretHonorsCancelledContext(t *testing.T) {
-	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "croupier.db"))
+	path := filepath.Join(t.TempDir(), "croupier.db")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := createAndSaveSecret(ctx); !errors.Is(err, context.Canceled) {
+	if err := createAndSaveSecret(ctx, path); !errors.Is(err, context.Canceled) {
 		t.Fatalf("createAndSaveSecret() error = %v, want context.Canceled", err)
 	}
 }

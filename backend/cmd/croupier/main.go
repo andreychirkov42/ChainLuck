@@ -8,16 +8,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/secrets"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
 	"github.com/ethereum/go-ethereum/ethclient"
 )
 
-const (
-	defaultRPCURL = "http://127.0.0.1:8545"
-	defaultDBPath = "croupier.db"
-	rpcTimeout    = 5 * time.Second
-)
+const rpcTimeout = 5 * time.Second
 
 func main() {
 	if err := run(); err != nil {
@@ -27,15 +24,15 @@ func main() {
 }
 
 func run() error {
-	rpcURL := os.Getenv("RPC_URL")
-	if rpcURL == "" {
-		rpcURL = defaultRPCURL
+	cfg, err := config.Load()
+	if err != nil {
+		return err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), rpcTimeout)
 	defer cancel()
 
-	client, err := ethclient.DialContext(ctx, rpcURL)
+	client, err := ethclient.DialContext(ctx, cfg.RPCURL)
 	if err != nil {
 		return errors.New("подключение к узлу: ошибка запроса к узлу")
 	}
@@ -52,15 +49,11 @@ func run() error {
 	}
 
 	slog.Info("подключились к узлу", "chainID", chainID, "block", block)
-	return createAndSaveSecret(ctx)
+	return createAndSaveSecret(ctx, cfg.DBPath)
 }
 
-func createAndSaveSecret(ctx context.Context) error {
+func createAndSaveSecret(ctx context.Context, dbPath string) error {
 	secret := secrets.Generate()
-	dbPath := os.Getenv("DB_PATH")
-	if dbPath == "" {
-		dbPath = defaultDBPath
-	}
 	store, err := storage.Open(ctx, dbPath)
 	if err != nil {
 		return err

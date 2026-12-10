@@ -12,6 +12,8 @@ contracts/typechain-types/
 backend/bin/
 *.db
 *.db-*
+*.sqlite
+*.sqlite-*
 *.out
 
 frontend/dist/
