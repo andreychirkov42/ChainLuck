@@ -21,11 +21,8 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	rpcURL := os.Getenv("RPC_URL")
-	if rpcURL == "" {
-		rpcURL = defaultRPCURL
-	}
-	if err := validateRPCURL(rpcURL); err != nil {
+	rpcURL, err := loadRPCURL()
+	if err != nil {
 		return Config{}, err
 	}
 	dbPath := os.Getenv("DB_PATH")
@@ -41,6 +38,17 @@ func Load() (Config, error) {
 		return Config{}, errors.New("DB_PATH должен оканчиваться на .db или .sqlite")
 	}
 	return Config{RPCURL: rpcURL, DBPath: dbPath}, nil
+}
+
+func loadRPCURL() (string, error) {
+	rpcURL := os.Getenv("RPC_URL")
+	if rpcURL == "" {
+		rpcURL = defaultRPCURL
+	}
+	if err := validateRPCURL(rpcURL); err != nil {
+		return "", err
+	}
+	return rpcURL, nil
 }
 
 func validateRPCURL(value string) error {

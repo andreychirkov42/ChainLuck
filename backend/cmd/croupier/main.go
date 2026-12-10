@@ -19,7 +19,7 @@ const (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := runCommand(os.Args[1:]); err != nil {
 		slog.Error("крупье остановлен", "err", err)
 		os.Exit(1)
 	}
