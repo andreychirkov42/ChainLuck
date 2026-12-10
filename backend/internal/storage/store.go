@@ -12,7 +12,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const maxConnections = 1
+const (
+	maxConnections  = 1
+	insertRecordSQL = "INSERT INTO secrets (hash, secret) VALUES (?, ?)"
+)
 
 type Store struct {
 	db *sql.DB
@@ -43,8 +46,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 func (store *Store) SaveSecret(ctx context.Context, secret secrets.Secret) error {
 	hash := secret.Hash()
-	_, err := store.db.ExecContext(ctx,
-		"INSERT INTO secrets (hash, secret) VALUES (?, ?)", hash[:], secret[:])
+	_, err := store.db.ExecContext(ctx, insertRecordSQL, hash[:], secret[:])
 	if err != nil {
 		return fmt.Errorf("сохранение секрета: %w", err)
 	}

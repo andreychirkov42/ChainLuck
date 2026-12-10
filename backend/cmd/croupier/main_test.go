@@ -50,7 +50,7 @@ func testNode(t *testing.T, failedMethod string) string {
 	return server.URL
 }
 
-func TestRunPersistsNewSecretOnEveryStart(t *testing.T) {
+func TestRunReusesPreparedSecretsAcrossRestarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "croupier.db")
 	t.Setenv("RPC_URL", testNode(t, ""))
 	t.Setenv("DB_PATH", path)
@@ -107,7 +107,7 @@ func assertSecretRows(t *testing.T, rows *sql.Rows) {
 	if err := rows.Close(); err != nil {
 		t.Error(err)
 	}
-	const wantCount = 2
+	const wantCount = 10
 	if count != wantCount {
 		t.Errorf("saved %d secrets, want %d", count, wantCount)
 	}
@@ -159,12 +159,12 @@ func TestRunReturnsDatabaseError(t *testing.T) {
 	}
 }
 
-func TestCreateAndSaveSecretHonorsCancelledContext(t *testing.T) {
+func TestPrepareSecretsHonorsCancelledContext(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "croupier.db")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := createAndSaveSecret(ctx, path); !errors.Is(err, context.Canceled) {
-		t.Fatalf("createAndSaveSecret() error = %v, want context.Canceled", err)
+	if err := prepareSecrets(ctx, path); !errors.Is(err, context.Canceled) {
+		t.Fatalf("prepareSecrets() error = %v, want context.Canceled", err)
 	}
 }
 

@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
-	"github.com/andreychirkov42/ChainLuck/backend/internal/secrets"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
 	"github.com/ethereum/go-ethereum/ethclient"
 )
 
-const rpcTimeout = 5 * time.Second
+const (
+	rpcTimeout         = 5 * time.Second
+	initialSecretCount = 10
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -49,16 +51,15 @@ func run() error {
 	}
 
 	slog.Info("подключились к узлу", "chainID", chainID, "block", block)
-	return createAndSaveSecret(ctx, cfg.DBPath)
+	return prepareSecrets(ctx, cfg.DBPath)
 }
 
-func createAndSaveSecret(ctx context.Context, dbPath string) error {
-	secret := secrets.Generate()
+func prepareSecrets(ctx context.Context, dbPath string) error {
 	store, err := storage.Open(ctx, dbPath)
 	if err != nil {
 		return err
 	}
-	saveErr := store.SaveSecret(ctx, secret)
+	added, saveErr := store.PrepareSecrets(ctx, initialSecretCount)
 	closeErr := store.Close()
 	if saveErr != nil {
 		if closeErr != nil {
@@ -69,6 +70,6 @@ func createAndSaveSecret(ctx context.Context, dbPath string) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	slog.Info("секрет сохранён", "hash", secret.Hash().Hex(), "db", dbPath)
+	slog.Info("запас секретов подготовлен", "added", added, "target", initialSecretCount, "db", dbPath)
 	return nil
 }
