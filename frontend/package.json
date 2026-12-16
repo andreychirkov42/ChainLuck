@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "lint": "eslint src vite.config.ts eslint.config.js --max-warnings 0",
-    "format": "prettier --write src vite.config.ts eslint.config.js env.d.ts index.html",
-    "format:check": "prettier --check src vite.config.ts eslint.config.js env.d.ts index.html"
+    "format": "prettier --write src vite.config.ts eslint.config.js env.d.ts index.html package.json tsconfig*.json .prettierrc.json",
+    "format:check": "prettier --check src vite.config.ts eslint.config.js env.d.ts index.html package.json tsconfig*.json .prettierrc.json"
   },
   "dependencies": {
     "vue": "^3.5.47"
