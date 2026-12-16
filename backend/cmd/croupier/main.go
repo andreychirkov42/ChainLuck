@@ -10,6 +10,7 @@ import (
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 )
 
@@ -60,6 +61,10 @@ func prepareSecrets(ctx context.Context, dbPath string) error {
 		return err
 	}
 	added, saveErr := store.PrepareSecrets(ctx, initialSecretCount)
+	var hashes []common.Hash
+	if saveErr == nil {
+		hashes, saveErr = store.Hashes(ctx)
+	}
 	closeErr := store.Close()
 	if saveErr != nil {
 		if closeErr != nil {
@@ -71,5 +76,8 @@ func prepareSecrets(ctx context.Context, dbPath string) error {
 		return closeErr
 	}
 	slog.Info("запас секретов подготовлен", "added", added, "target", initialSecretCount, "db", dbPath)
+	for _, hash := range hashes {
+		slog.Info("свободный хеш", "hash", hash.Hex())
+	}
 	return nil
 }

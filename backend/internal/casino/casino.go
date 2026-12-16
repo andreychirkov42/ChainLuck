@@ -26,6 +26,13 @@ const contractABI = `[
 		"stateMutability": "view",
 		"inputs": [],
 		"outputs": [{"type": "uint256"}]
+	},
+	{
+		"type": "function",
+		"name": "openRound",
+		"stateMutability": "nonpayable",
+		"inputs": [{"name": "_commitment", "type": "bytes32"}],
+		"outputs": [{"type": "uint256"}]
 	}
 ]`
 

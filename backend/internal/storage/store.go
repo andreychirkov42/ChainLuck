@@ -33,7 +33,13 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	schema := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS secrets (
 		hash BLOB PRIMARY KEY NOT NULL CHECK(length(hash) = %d),
 		secret BLOB NOT NULL CHECK(length(secret) = %d)
-	) STRICT`, common.HashLength, secrets.Size)
+	) STRICT;
+	CREATE TABLE IF NOT EXISTS open_rounds (
+		commitment BLOB PRIMARY KEY NOT NULL CHECK(length(commitment) = %d),
+		nonce TEXT NOT NULL UNIQUE,
+		genesis BLOB NOT NULL CHECK(length(genesis) = %d),
+		raw_tx BLOB NOT NULL CHECK(length(raw_tx) > 0)
+	) STRICT`, common.HashLength, secrets.Size, common.HashLength, common.HashLength)
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		closeErr := db.Close()
 		if closeErr != nil {
