@@ -1,0 +1,42 @@
+package rounds
+
+import (
+	"context"
+	"errors"
+	"math/big"
+
+	"github.com/ethereum/go-ethereum/common"
+)
+
+const localChainID = 31337
+
+type networkState struct {
+	chainID *big.Int
+	genesis common.Hash
+	block   *big.Int
+}
+
+func (opener Opener) network(ctx context.Context) (networkState, error) {
+	chainID, err := opener.client.ChainID(ctx)
+	if err != nil {
+		return networkState{}, requestError(ctx, "получение номера сети")
+	}
+	if chainID == nil || chainID.Cmp(big.NewInt(localChainID)) != 0 {
+		return networkState{}, errors.New("открытие раунда разрешено только в локальной сети 31337")
+	}
+	genesis, err := opener.client.HeaderByNumber(ctx, big.NewInt(0))
+	if err != nil {
+		return networkState{}, requestError(ctx, "чтение первого блока")
+	}
+	if genesis == nil || genesis.Number == nil || genesis.Number.Sign() != 0 {
+		return networkState{}, errors.New("узел вернул неверный первый блок")
+	}
+	head, err := opener.client.HeaderByNumber(ctx, nil)
+	if err != nil {
+		return networkState{}, requestError(ctx, "чтение последнего блока")
+	}
+	if head == nil || head.Number == nil || head.Number.Sign() < 0 {
+		return networkState{}, errors.New("узел вернул неверный номер блока")
+	}
+	return networkState{chainID: new(big.Int).Set(chainID), genesis: genesis.Hash(), block: new(big.Int).Set(head.Number)}, nil
+}

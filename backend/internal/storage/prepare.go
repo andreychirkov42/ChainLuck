@@ -18,7 +18,8 @@ func (store *Store) PrepareSecrets(ctx context.Context, target int) (int, error)
 		return 0, fmt.Errorf("начало подготовки секретов: %w", err)
 	}
 	var count int
-	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM secrets").Scan(&count); err != nil {
+	if err := tx.QueryRowContext(ctx,
+		"SELECT count(*) FROM secrets WHERE hash NOT IN (SELECT commitment FROM open_rounds)").Scan(&count); err != nil {
 		return 0, rollback(tx, fmt.Errorf("подсчёт секретов: %w", err))
 	}
 	missing := max(target-count, 0)
