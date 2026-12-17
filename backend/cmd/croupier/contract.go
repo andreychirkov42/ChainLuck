@@ -21,7 +21,10 @@ func runCommand(args []string) error {
 	if len(args) == 2 && args[0] == "open-round" {
 		return runOpenRound(args[1])
 	}
-	return errors.New("использование: croupier [contract | open-round HASH]")
+	if len(args) == 3 && args[0] == "events" {
+		return showEvents(args[1], args[2])
+	}
+	return errors.New("использование: croupier [contract | open-round HASH | events FROM_BLOCK TO_BLOCK]")
 }
 
 func showContract() error {

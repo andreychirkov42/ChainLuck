@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
@@ -36,14 +35,7 @@ func runOpenRound(value string) error {
 		return err
 	}
 	openErr := openRound(ctx, client, store, cfg, commitment)
-	closeErr := store.Close()
-	if openErr != nil {
-		if closeErr != nil {
-			return fmt.Errorf("%w; %w", openErr, closeErr)
-		}
-		return openErr
-	}
-	return closeErr
+	return errors.Join(openErr, store.Close())
 }
 
 func parseCommitment(value string) (common.Hash, error) {

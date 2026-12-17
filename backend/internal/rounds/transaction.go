@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -40,11 +41,34 @@ func (opener Opener) transaction(ctx context.Context, network networkState, comm
 	if err != nil {
 		return nil, err
 	}
-	sender, err := types.Sender(types.LatestSignerForChainID(network.chainID), &tx)
-	if err != nil || !tx.Protected() || tx.ChainId().Cmp(network.chainID) != 0 ||
-		sender != crypto.PubkeyToAddress(opener.key.PublicKey) || tx.To() == nil || *tx.To() != opener.address ||
-		tx.Value().Sign() != 0 || tx.Nonce() != record.Nonce || !bytes.Equal(tx.Data(), data) {
-		return nil, errors.New("подписанная транзакция не соответствует сети, крупье, контракту или хешу")
+	if err := opener.validateTransaction(&tx, network.chainID, record.Nonce, data); err != nil {
+		return nil, err
 	}
 	return &tx, nil
+}
+
+func (opener Opener) validateTransaction(tx *types.Transaction, chainID *big.Int, nonce uint64, data []byte) error {
+	if !tx.Protected() || tx.ChainId().Cmp(chainID) != 0 {
+		return errors.New("сохранённая транзакция относится к другой сети")
+	}
+	sender, err := types.Sender(types.LatestSignerForChainID(chainID), tx)
+	if err != nil {
+		return errors.New("неверная подпись сохранённой транзакции")
+	}
+	if sender != crypto.PubkeyToAddress(opener.key.PublicKey) {
+		return errors.New("транзакция подписана другим крупье")
+	}
+	if tx.To() == nil || *tx.To() != opener.address {
+		return errors.New("сохранённая транзакция адресована другому контракту")
+	}
+	if tx.Value().Sign() != 0 {
+		return errors.New("транзакция открытия раунда не должна переводить деньги")
+	}
+	if tx.Nonce() != nonce {
+		return errors.New("номер транзакции не совпадает с записью в базе")
+	}
+	if !bytes.Equal(tx.Data(), data) {
+		return errors.New("данные транзакции не соответствуют открытию этого раунда")
+	}
+	return nil
 }

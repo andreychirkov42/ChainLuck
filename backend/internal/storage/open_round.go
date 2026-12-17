@@ -63,17 +63,10 @@ func (store *Store) Hashes(ctx context.Context) ([]common.Hash, error) {
 		return nil, fmt.Errorf("чтение свободных хешей: %w", err)
 	}
 	hashes, readErr := readHashes(rows)
-	closeErr := rows.Close()
-	if readErr != nil {
-		if closeErr != nil {
-			return nil, fmt.Errorf("%w; закрытие списка хешей: %w", readErr, closeErr)
-		}
-		return nil, readErr
+	if closeErr := rows.Close(); closeErr != nil {
+		return nil, errors.Join(readErr, fmt.Errorf("закрытие списка хешей: %w", closeErr))
 	}
-	if closeErr != nil {
-		return nil, fmt.Errorf("закрытие списка хешей: %w", closeErr)
-	}
-	return hashes, nil
+	return hashes, readErr
 }
 
 func readHashes(rows *sql.Rows) ([]common.Hash, error) {
