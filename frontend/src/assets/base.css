@@ -27,10 +27,6 @@ body {
   margin-inline: auto;
 }
 
-main {
-  padding-block: clamp(24px, 4vw, 48px);
-}
-
 h1,
 h2 {
   margin: 0;
