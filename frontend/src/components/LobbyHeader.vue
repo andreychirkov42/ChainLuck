@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import lobbyCards from '../assets/lobby-cards.svg'
 import BrandLogo from './BrandLogo.vue'
 </script>
 
@@ -10,9 +11,12 @@ import BrandLogo from './BrandLogo.vue'
         <span class="balance">1 000 фишек</span>
       </div>
       <div class="intro">
-        <p class="mode">Деморежим</p>
-        <h1>Игровой зал</h1>
-        <p class="description">Ставки в виртуальных фишках.</p>
+        <div class="intro-text">
+          <p class="mode">Деморежим</p>
+          <h1>Игровой зал</h1>
+          <p class="description">Ставки в виртуальных фишках.</p>
+        </div>
+        <img class="cards" :src="lobbyCards" alt="" width="520" height="230" />
       </div>
     </div>
   </header>
@@ -60,6 +64,31 @@ import BrandLogo from './BrandLogo.vue'
 }
 
 .intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cards {
+  align-self: flex-end;
+  width: 46%;
+  height: auto;
+  flex: none;
+}
+
+@media (max-width: 40rem) {
+  .intro {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cards {
+    align-self: center;
+    width: min(100%, 400px);
+  }
+}
+
+.intro-text {
   padding-block: clamp(24px, 3vw, 38px) clamp(30px, 4vw, 44px);
 }
 

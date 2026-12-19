@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-260 -230 520 230" fill="none" stroke="#edc786">
+  <defs>
+    <path id="star" d="M0-10 2-2 10 0 2 2 0 10-2 2-10 0-2-2Z" fill="currentColor" stroke="none"/>
+    <path id="link" d="M10-16V-25A10 10 0 0 0-10-25V-4A10 10 0 0 0 10-4"/>
+    <g id="mark" stroke-width="5" stroke-linecap="round">
+      <use href="#link" transform="rotate(45)"/>
+      <use href="#link" transform="rotate(135)"/>
+      <use href="#link" transform="rotate(225)"/>
+      <use href="#link" transform="rotate(315)"/>
+    </g>
+    <pattern id="stripes" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M2 0V4" stroke-width=".6"/>
+    </pattern>
+    <pattern id="stars" width="10" height="10" patternUnits="userSpaceOnUse">
+      <use href="#star" transform="translate(5 5) scale(.32)" color="#edc786"/>
+    </pattern>
+    <g id="card">
+      <rect x="-64" y="-203" width="128" height="212" rx="9" stroke="#edc786" stroke-width="2"/>
+      <rect x="-59" y="-198" width="118" height="202" rx="6" fill="none"/>
+    </g>
+    <g id="back">
+      <use href="#card" fill="#083d32"/>
+      <rect x="-40" y="-158" width="80" height="138" fill="url(#stripes)" stroke="none"/>
+      <circle cy="-95" r="37" fill="#083d32"/>
+      <use href="#mark" y="-95"/>
+    </g>
+    <g id="outer">
+      <use href="#back"/>
+      <rect x="-40" y="-190" width="80" height="10" fill="url(#stars)" stroke="none"/>
+    </g>
+    <path id="ace" d="M-52-176h4m4 0h4m-10 0 4-13 4 13m-7-5h6" stroke-width="1.8"/>
+  </defs>
+
+  <g stroke="#af995f" stroke-width=".7">
+    <circle r="187" pathLength="60" stroke-dasharray=".03 .97" stroke-width="70"/>
+    <circle r="171" pathLength="60" stroke-dasharray=".03 .97" stroke-width="78" transform="rotate(3)" stroke="#89a474"/>
+    <circle r="168"/>
+    <circle r="171"/>
+    <circle r="205"/>
+    <circle r="209"/>
+  </g>
+  <g color="#edc786">
+    <use href="#star" x="-205" y="-148"/>
+    <use href="#star" transform="translate(205 -142) scale(.7)"/>
+    <use href="#star" transform="translate(-145 -194) scale(.4)"/>
+    <use href="#star" transform="translate(166 -182) scale(.4)"/>
+    <use href="#star" transform="translate(-227 -80) scale(.5)"/>
+    <use href="#star" x="230" y="-60"/>
+  </g>
+
+  <use href="#outer" transform="translate(-48 26) rotate(-36)"/>
+  <use href="#outer" transform="translate(48 26) rotate(36)"/>
+  <g transform="translate(-24 17) rotate(-18)">
+    <use href="#back"/>
+    <use href="#ace"/>
+    <path d="M-46-173l5 7-5 7-5-7Z" fill="#edc786"/>
+  </g>
+  <g transform="translate(24 17) rotate(18)">
+    <use href="#back"/>
+    <g transform="translate(92)">
+      <use href="#ace"/>
+      <path d="M-46-159C-60-170-49-176-46-170C-43-176-32-170-46-159Z" fill="#edc786"/>
+    </g>
+  </g>
+  <g transform="translate(0 8)" stroke="#103e34" color="#a53824">
+    <use href="#card" fill="#f8f2e3"/>
+    <use href="#star" y="-170"/>
+    <use href="#star" y="-36"/>
+    <g transform="translate(0 -103)">
+      <circle r="48"/>
+      <circle r="45" stroke-width=".5"/>
+      <circle r="39" pathLength="72" stroke-dasharray=".2 .8" stroke-width="10"/>
+      <use href="#mark"/>
+    </g>
+  </g>
+</svg>
