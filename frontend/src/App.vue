@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import BrandLogo from './components/BrandLogo.vue'
+import LobbyHeader from './components/LobbyHeader.vue'
 </script>
 
 <template>
-  <main class="container">
-    <h1><BrandLogo /></h1>
+  <main>
+    <LobbyHeader />
   </main>
 </template>
