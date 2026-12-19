@@ -22,7 +22,7 @@ func LoadOpenRound() (OpenRound, error) {
 	if err != nil {
 		return OpenRound{}, err
 	}
-	contract, err := LoadContract()
+	address, err := loadContractAddress()
 	if err != nil {
 		return OpenRound{}, err
 	}
@@ -31,5 +31,5 @@ func LoadOpenRound() (OpenRound, error) {
 	if err != nil {
 		return OpenRound{}, errors.New("CROUPIER_PRIVATE_KEY должен содержать корректный приватный ключ")
 	}
-	return OpenRound{RPCURL: base.RPCURL, DBPath: base.DBPath, Address: contract.Address, Key: key}, nil
+	return OpenRound{RPCURL: base.RPCURL, DBPath: base.DBPath, Address: address, Key: key}, nil
 }

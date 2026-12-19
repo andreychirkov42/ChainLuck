@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"time"
@@ -65,15 +64,8 @@ func prepareSecrets(ctx context.Context, dbPath string) error {
 	if saveErr == nil {
 		hashes, saveErr = store.Hashes(ctx)
 	}
-	closeErr := store.Close()
-	if saveErr != nil {
-		if closeErr != nil {
-			return fmt.Errorf("%w; %w", saveErr, closeErr)
-		}
-		return saveErr
-	}
-	if closeErr != nil {
-		return closeErr
+	if err := errors.Join(saveErr, store.Close()); err != nil {
+		return err
 	}
 	slog.Info("запас секретов подготовлен", "added", added, "target", initialSecretCount, "db", dbPath)
 	for _, hash := range hashes {

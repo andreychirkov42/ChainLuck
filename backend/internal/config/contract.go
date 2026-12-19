@@ -17,9 +17,17 @@ func LoadContract() (Contract, error) {
 	if err != nil {
 		return Contract{}, err
 	}
+	address, err := loadContractAddress()
+	if err != nil {
+		return Contract{}, err
+	}
+	return Contract{RPCURL: rpcURL, Address: address}, nil
+}
+
+func loadContractAddress() (common.Address, error) {
 	value := os.Getenv("CASINO_ADDRESS")
 	if !common.IsHexAddress(value) || common.HexToAddress(value) == (common.Address{}) {
-		return Contract{}, errors.New("CASINO_ADDRESS должен содержать ненулевой адрес контракта")
+		return common.Address{}, errors.New("CASINO_ADDRESS должен содержать ненулевой адрес контракта")
 	}
-	return Contract{RPCURL: rpcURL, Address: common.HexToAddress(value)}, nil
+	return common.HexToAddress(value), nil
 }

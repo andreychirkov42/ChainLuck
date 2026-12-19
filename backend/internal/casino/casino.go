@@ -33,6 +33,25 @@ const contractABI = `[
 		"stateMutability": "nonpayable",
 		"inputs": [{"name": "_commitment", "type": "bytes32"}],
 		"outputs": [{"type": "uint256"}]
+	},
+	{
+		"type": "event",
+		"name": "RoundOpened",
+		"inputs": [
+			{"name": "roundId", "type": "uint256", "indexed": true},
+			{"name": "commitment", "type": "bytes32", "indexed": false}
+		]
+	},
+	{
+		"type": "event",
+		"name": "BetPlaced",
+		"inputs": [
+			{"name": "roundId", "type": "uint256", "indexed": true},
+			{"name": "player", "type": "address", "indexed": true},
+			{"name": "amount", "type": "uint256", "indexed": false},
+			{"name": "playerSeed", "type": "bytes32", "indexed": false},
+			{"name": "deadline", "type": "uint256", "indexed": false}
+		]
 	}
 ]`
 
