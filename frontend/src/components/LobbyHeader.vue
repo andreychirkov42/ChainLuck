@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import lobbyCards from '../assets/lobby-cards.svg'
 import BrandLogo from './BrandLogo.vue'
+import LobbyNav from './LobbyNav.vue'
 </script>
 
 <template>
@@ -8,13 +9,14 @@ import BrandLogo from './BrandLogo.vue'
     <div class="container">
       <div class="top-bar">
         <BrandLogo />
+        <LobbyNav />
         <span class="balance">1 000 фишек</span>
       </div>
       <div class="intro">
         <div class="intro-text">
           <p class="mode">Деморежим</p>
           <h1>Игровой зал</h1>
-          <p class="description">Ставки в виртуальных фишках.</p>
+          <p class="description">Выбери игру и посмотри правила.</p>
         </div>
         <img class="cards" :src="lobbyCards" alt="" width="520" height="230" />
       </div>
