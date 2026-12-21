@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GameList from './components/GameList.vue'
+import LobbyFooter from './components/LobbyFooter.vue'
 import LobbyHeader from './components/LobbyHeader.vue'
 </script>
 
@@ -8,4 +9,11 @@ import LobbyHeader from './components/LobbyHeader.vue'
     <LobbyHeader />
     <GameList />
   </main>
+  <LobbyFooter />
 </template>
+
+<style scoped>
+main {
+  container: lobby / inline-size;
+}
+</style>

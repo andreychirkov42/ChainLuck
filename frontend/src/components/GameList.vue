@@ -1,11 +1,22 @@
 <script setup lang="ts">
+import { nextTick, ref, useTemplateRef } from 'vue'
 import coin from '../assets/coin.png'
 import dice from '../assets/dice.png'
 import roulette from '../assets/roulette.png'
 
 const games = [
   {
+    id: 'roulette',
+    suit: '♦',
+    name: 'Рулетка',
+    image: roulette,
+    choice: 'Красное или чёрное',
+    rules:
+      'Выбери цвет сектора, на котором остановится шарик. Если выпадет ноль, оба цвета проигрывают.',
+  },
+  {
     id: 'coin',
+    suit: '♠',
     name: 'Монетка',
     image: coin,
     choice: 'Орёл или решка',
@@ -13,132 +24,253 @@ const games = [
   },
   {
     id: 'dice',
+    suit: '♣',
     name: 'Кости',
     image: dice,
     choice: '1–3 или 4–6',
     rules:
       'Выбери диапазон от 1 до 3 или от 4 до 6. Для победы число на кубике должно попасть в выбранный диапазон.',
   },
-  {
-    id: 'roulette',
-    name: 'Рулетка',
-    image: roulette,
-    choice: 'Красное или чёрное',
-    rules:
-      'Выбери цвет сектора, на котором остановится шарик. Если выпадет ноль, оба цвета проигрывают.',
-  },
 ]
-</script>
+const selected = ref<(typeof games)[number]>()
+const rulesDialog = useTemplateRef<HTMLDialogElement>('rules')
 
+async function showRules(game: (typeof games)[number]) {
+  selected.value = game
+  await nextTick()
+  const dialog = rulesDialog.value
+  if (!dialog) return
+  dialog.showModal()
+  dialog.scrollTop = 0
+}
+</script>
 <template>
   <section id="games" tabindex="-1" class="container" aria-label="Игры">
-    <details v-for="game in games" :key="game.id" class="game">
-      <summary>
+    <button
+      v-for="(game, index) in games"
+      :key="game.id"
+      type="button"
+      class="table"
+      :class="game.id"
+      aria-haspopup="dialog"
+      @click="showRules(game)"
+    >
+      <span class="number"
+        ><span aria-hidden="true">{{ game.suit }}</span> Стол № 0{{ index + 1 }}</span
+      >
+      <span class="name">{{ game.name }}</span>
+      <span>{{ game.choice }}</span>
+      <span class="scene" aria-hidden="true">
+        <svg viewBox="-125 -125 250 250" fill="none" stroke="currentColor" stroke-width=".34">
+          <ellipse v-for="n in 60" :key="n" rx="39" ry="107" :transform="`rotate(${n * 3})`" />
+          <circle r="91" />
+          <circle r="94" />
+          <circle r="113" />
+          <circle r="116" stroke-dasharray="1 2" />
+          <circle r="122" />
+        </svg>
         <img :src="game.image" alt="" width="600" height="414" />
-        <span class="name">{{ game.name }}</span>
-        <span class="choice">{{ game.choice }}</span>
-        <span class="action">Правила</span>
-      </summary>
-      <p>{{ game.rules }}</p>
-    </details>
+      </span>
+      <span class="action">Правила <span aria-hidden="true">→</span></span>
+    </button>
+    <dialog v-if="selected" ref="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title" tabindex="-1" autofocus>{{ selected.name }}</h2>
+      <p>{{ selected.rules }}</p>
+      <form method="dialog"><button>Вернуться в зал</button></form>
+    </dialog>
   </section>
 </template>
-
 <style scoped>
-.game {
-  border-bottom: 1px solid var(--color-divider);
-  overflow-wrap: anywhere;
-}
-
-summary {
+section {
   display: grid;
-  grid-template-columns: min(18%, 180px) 29% 1fr auto;
-  align-items: center;
-  gap: 4%;
-  padding: 10px 1.5% 10px 0;
+  grid-template-columns: 1.15fr 1fr;
+  grid-auto-rows: minmax(clamp(216px, 19vw, 268px), auto);
+  gap: 20px;
+}
+.table {
+  --edge: #ae7e36;
+  --tone: #b79652;
+  --accent: var(--color-ink);
+  --btn: var(--color-paper);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: clamp(26px, 2.4vw, 36px);
+  background: radial-gradient(ellipse at 65% 35%, #fff5d5, transparent 75%), #f4dfb6;
+  color: var(--color-ink);
+  box-shadow: 0 6px 0 #092c25;
+  isolation: isolate;
+  text-align: left;
+  border: 0;
   cursor: pointer;
-  list-style: none;
+  min-width: 0;
 }
-
-summary::-webkit-details-marker {
-  display: none;
+.table:focus-visible {
+  outline-color: var(--color-gold);
 }
-
-summary:hover,
-summary:focus-visible,
-.game[open] {
-  background: #e8dfc471;
+.roulette {
+  grid-row: span 2;
+  padding: clamp(32px, 3vw, 48px);
 }
-
-img {
+.coin {
+  --edge: #36735c;
+  --tone: #548c74;
+  background: linear-gradient(112deg, #c7e1ca, #a7d2bd);
+}
+.dice {
+  --edge: #e4a462;
+  --tone: #ffc98a;
+  --accent: var(--color-paper);
+  --btn: #65261b;
+  background: linear-gradient(120deg, #a74131, #8a2c25);
+  color: var(--color-paper);
+}
+.table::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.number {
+  font: italic 1rem var(--display-font);
+}
+.number span {
+  font: 1.3rem Georgia;
+  margin-right: 6px;
+}
+.roulette .number span {
+  color: var(--color-accent);
+}
+.name {
+  font: clamp(2rem, 3.8vw, 3.25rem)/1.05 var(--display-font);
+  letter-spacing: -0.055em;
+  margin: 8px 0;
+}
+.roulette .name {
+  font-size: clamp(3rem, 6.8vw, 6rem);
+}
+.action {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--btn);
+  background: var(--accent);
+  border-radius: 5px;
+  font-weight: 600;
+  padding: 10px 16px;
+}
+.action span {
+  font-size: 1.25em;
+}
+.scene {
+  position: absolute;
+  width: 58%;
+  right: -4%;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: -1;
+}
+.roulette .scene {
+  width: 85%;
+  right: -6%;
+  top: auto;
+  bottom: -1%;
+  transform: none;
+}
+.scene img {
+  display: block;
   width: 100%;
   height: auto;
+  position: relative;
+  filter: drop-shadow(3px 8px 3px #20150f46);
 }
-
-.name {
-  font:
-    clamp(2.125rem, 3.8vw, 3.25rem) / 1.1 Georgia,
-    serif;
-  letter-spacing: -0.045em;
+.scene svg {
+  width: 111%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--tone);
+  opacity: 0.5;
 }
-
-.choice {
-  color: #49584d;
-  font-size: 1.0625rem;
-}
-
-.action {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
-.action::after {
-  content: '';
-  width: 0.55em;
-  height: 0.55em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.game[open] .action::after {
-  transform: rotate(225deg);
-}
-
-p {
-  max-width: 62ch;
-  margin: 0 min(4%, 24px) 24px calc(min(18%, 180px) + 4%);
-}
-
-@media (max-width: 50rem) {
-  summary {
-    grid-template-columns: 29% 1fr;
-    gap: 4px 4%;
-    padding-block: 18px;
-  }
-
+@media (prefers-reduced-motion: no-preference) {
   img {
-    grid-row: 1 / 4;
+    transition: transform 0.35s;
   }
-
+  .table:hover img {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+}
+@container lobby (54rem <= width < 76rem) {
+  .roulette .scene {
+    bottom: 2%;
+    width: 71%;
+    right: -4%;
+  }
+}
+@container lobby (width < 54rem) {
+  section {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+    gap: 16px;
+  }
+  .table {
+    grid-row: auto;
+    padding: 20px;
+    min-height: 12rem;
+    font-size: 0.94rem;
+  }
+  .roulette {
+    min-height: 14rem;
+  }
   .name {
-    font-size: 1.8rem;
+    font-size: 2rem;
   }
-
-  .choice,
+  .roulette .name {
+    font-size: 2.5rem;
+  }
+  .table .scene {
+    width: min(55%, 290px);
+    right: -4%;
+    bottom: auto;
+    top: 55%;
+    transform: translateY(-50%);
+  }
   .action {
-    font-size: 0.9375rem;
+    padding: 9px 13px;
+    gap: 8px;
   }
-
+}
+@container lobby (width < 23rem) {
+  .table {
+    padding: 16px;
+    font-size: 0.875rem;
+  }
+  .table .name {
+    font-size: 1.75rem;
+  }
+  .table .scene {
+    top: 64%;
+    width: 52%;
+  }
+}
+@container lobby (width < 19rem) {
+  .table .scene {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: 85%;
+    align-self: center;
+  }
   .action {
-    gap: 0.625rem;
-  }
-
-  p {
-    margin-inline: 4%;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 }
 </style>

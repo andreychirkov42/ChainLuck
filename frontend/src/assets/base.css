@@ -4,12 +4,15 @@
   --color-pine: #083d32;
   --color-gold: #edc786;
   --color-accent: #a53824;
-  --color-divider: #beb9a6;
+  --color-divider: #eeca8655;
+  --display-font: Constantia, Georgia, serif;
 
   font-family: 'Segoe UI', sans-serif;
   line-height: 1.45;
-  color: var(--color-ink);
-  background-color: var(--color-paper);
+  color: var(--color-paper);
+  background: radial-gradient(ellipse at 42% 38%, #125549, #073830 58%, #052922);
+  min-height: 100vh;
+  overflow-wrap: anywhere;
 }
 
 *,
@@ -23,21 +26,21 @@ body {
 }
 
 .container {
-  width: min(1120px, 90%);
+  width: min(1190px, 90%);
   margin-inline: auto;
 }
 
 h1,
 h2 {
   margin: 0;
-  font-family: Georgia, serif;
+  font-family: var(--display-font);
   font-weight: normal;
   line-height: 1.1;
   letter-spacing: -0.045em;
 }
 
 h1 {
-  font-size: clamp(2.5rem, 1.5rem + 4.5vw, 5.75rem);
+  font-size: clamp(2rem, 5vw, 4.25rem);
 }
 
 button,
@@ -51,4 +54,37 @@ textarea {
 :focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;
+}
+dialog {
+  width: min(29rem, 90%);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  padding: clamp(16px, 4vw, 36px);
+  border: 4px double var(--color-ink);
+}
+dialog::backdrop {
+  background: rgb(3 32 26 / 72%);
+}
+dialog h2 {
+  font-size: clamp(1.25rem, 8vw, 2rem);
+}
+dialog ol {
+  padding-left: 1.5rem;
+}
+dialog li + li {
+  margin-top: 0.6rem;
+}
+dialog li::marker {
+  color: var(--color-accent);
+  font-weight: bold;
+}
+dialog form button {
+  padding: 0.7rem 1rem;
+  background: var(--color-pine);
+  color: var(--color-paper);
+  border: none;
+  cursor: pointer;
+}
+dialog form button:focus-visible {
+  outline-color: var(--color-pine);
 }
