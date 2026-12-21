@@ -43,7 +43,7 @@ nav {
   display: flex;
   flex-wrap: wrap;
   column-gap: clamp(1rem, 3vw, 2.5rem);
-  margin-inline: 5% auto;
+  font-weight: 600;
 }
 nav a,
 nav button {
@@ -84,39 +84,6 @@ nav a::after {
     40% 57%,
     0 57%
   );
-}
-dialog {
-  width: min(29rem, 90%);
-  background: var(--color-paper);
-  color: var(--color-ink);
-  padding: clamp(16px, 4vw, 36px);
-  border: 4px double var(--color-ink);
-}
-dialog::backdrop {
-  background: rgb(3 32 26 / 72%);
-}
-h2 {
-  font-size: clamp(1.25rem, 8vw, 2rem);
-}
-ol {
-  padding-left: 1.5rem;
-}
-li + li {
-  margin-top: 0.6rem;
-}
-li::marker {
-  color: var(--color-accent);
-  font-weight: bold;
-}
-form button {
-  padding: 0.7rem 1rem;
-  background: var(--color-pine);
-  color: var(--color-paper);
-  border: none;
-  cursor: pointer;
-}
-form button:focus-visible {
-  outline-color: var(--color-pine);
 }
 @media (max-width: 52rem) {
   nav {
