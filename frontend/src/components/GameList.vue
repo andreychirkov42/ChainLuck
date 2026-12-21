@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { ref } from 'vue'
+import GameWindow from './GameWindow.vue'
 import coin from '../assets/coin.png'
 import dice from '../assets/dice.png'
 import roulette from '../assets/roulette.png'
@@ -10,7 +11,8 @@ const games = [
     suit: '♦',
     name: 'Рулетка',
     image: roulette,
-    choice: 'Красное или чёрное',
+    options: ['Красное', 'Чёрное'],
+    action: 'Крутить',
     rules:
       'Выбери цвет сектора, на котором остановится шарик. Если выпадет ноль, оба цвета проигрывают.',
   },
@@ -19,7 +21,8 @@ const games = [
     suit: '♠',
     name: 'Монетка',
     image: coin,
-    choice: 'Орёл или решка',
+    options: ['Орёл', 'Решка'],
+    action: 'Подбросить',
     rules: 'Выбери сторону монеты. Если после броска она окажется сверху, ты выиграешь.',
   },
   {
@@ -27,22 +30,13 @@ const games = [
     suit: '♣',
     name: 'Кости',
     image: dice,
-    choice: '1–3 или 4–6',
+    options: ['1–3', '4–6'],
+    action: 'Бросить кубик',
     rules:
       'Выбери диапазон от 1 до 3 или от 4 до 6. Для победы число на кубике должно попасть в выбранный диапазон.',
   },
-]
+] as const
 const selected = ref<(typeof games)[number]>()
-const rulesDialog = useTemplateRef<HTMLDialogElement>('rules')
-
-async function showRules(game: (typeof games)[number]) {
-  selected.value = game
-  await nextTick()
-  const dialog = rulesDialog.value
-  if (!dialog) return
-  dialog.showModal()
-  dialog.scrollTop = 0
-}
 </script>
 <template>
   <section id="games" tabindex="-1" class="container" aria-label="Игры">
@@ -53,13 +47,13 @@ async function showRules(game: (typeof games)[number]) {
       class="table"
       :class="game.id"
       aria-haspopup="dialog"
-      @click="showRules(game)"
+      @click="selected = game"
     >
       <span class="number"
         ><span aria-hidden="true">{{ game.suit }}</span> Стол № 0{{ index + 1 }}</span
       >
       <span class="name">{{ game.name }}</span>
-      <span>{{ game.choice }}</span>
+      <span>{{ game.options[0] }} или {{ game.options[1].toLowerCase() }}</span>
       <span class="scene" aria-hidden="true">
         <svg viewBox="-125 -125 250 250" fill="none" stroke="currentColor" stroke-width=".34">
           <ellipse v-for="n in 60" :key="n" rx="39" ry="107" :transform="`rotate(${n * 3})`" />
@@ -71,13 +65,9 @@ async function showRules(game: (typeof games)[number]) {
         </svg>
         <img :src="game.image" alt="" width="600" height="414" />
       </span>
-      <span class="action">Правила <span aria-hidden="true">→</span></span>
+      <span class="action">К столу <span aria-hidden="true">→</span></span>
     </button>
-    <dialog v-if="selected" ref="rules" aria-labelledby="rules-title">
-      <h2 id="rules-title" tabindex="-1" autofocus>{{ selected.name }}</h2>
-      <p>{{ selected.rules }}</p>
-      <form method="dialog"><button>Вернуться в зал</button></form>
-    </dialog>
+    <GameWindow v-if="selected" :game="selected" @close="selected = undefined" />
   </section>
 </template>
 <style scoped>
