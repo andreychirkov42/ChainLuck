@@ -31,7 +31,7 @@ const games = [
 </script>
 
 <template>
-  <section class="container" aria-label="Игры">
+  <section id="games" tabindex="-1" class="container" aria-label="Игры">
     <details v-for="game in games" :key="game.id" class="game">
       <summary>
         <img :src="game.image" alt="" width="600" height="414" />
