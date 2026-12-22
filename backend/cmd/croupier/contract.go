@@ -30,7 +30,10 @@ func runCommand(args []string) error {
 	if len(args) == 1 && args[0] == "watch-events" {
 		return runEventCommand(true)
 	}
-	return errors.New("использование: croupier [contract | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
+	if len(args) == 2 && args[0] == "bet" {
+		return showBet(args[1])
+	}
+	return errors.New("использование: croupier [contract | bet ROUND_ID | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
 }
 
 func showContract() error {
