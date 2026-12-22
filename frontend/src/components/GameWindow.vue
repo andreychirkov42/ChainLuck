@@ -1,19 +1,30 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { balance, balanceText, play, restart, rounds, stakes, type Game } from '../demo'
+import CoinFlip from './CoinFlip.vue'
 
 const { game } = defineProps<{ game: Game }>()
 defineEmits<{ close: [] }>()
 
 const table = useTemplateRef<HTMLDialogElement>('table')
+const coin = useTemplateRef('coin')
+const flipping = ref(false)
 const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
 const stake = ref(25)
 const message = ref('')
 
 async function playRound() {
+  if (flipping.value) return
   const round = play(game, choice.value, stake.value)
   if (!round) return
+  if (coin.value) {
+    flipping.value = true
+    message.value = 'Монетка в воздухе…'
+    const completed = await coin.value.flip(round.result === game.options[1])
+    if (!completed) return
+    flipping.value = false
+  }
   const sign = round.change > 0 ? '+' : ''
   message.value = `Раунд №${rounds.value.length} · ${round.result} · ${sign}${round.change} фишек`
   if (stake.value > balance.value) stake.value = 25
@@ -46,7 +57,8 @@ onMounted(() => table.value?.showModal())
             <circle r="112" stroke-dasharray="1 3" />
             <circle r="104" stroke-width=".4" />
           </svg>
-          <img :src="game.image" width="600" height="414" alt="" />
+          <CoinFlip v-if="game.id === 'coin'" ref="coin" />
+          <img v-else :src="game.image" width="600" height="414" alt="" />
         </div>
         <span class="caption"
           ><span aria-hidden="true">{{ game.suit }}</span> {{ game.options.join(' / ') }}</span
@@ -55,10 +67,10 @@ onMounted(() => table.value?.showModal())
       <form method="dialog"><button aria-label="Закрыть стол">×</button></form>
       <div class="controls">
         <div class="balance">
-          Баланс <strong>{{ balanceText }}</strong>
+          Баланс <strong>{{ flipping ? '…' : balanceText }}</strong>
         </div>
         <p>{{ game.rules }}</p>
-        <fieldset :disabled="!balance">
+        <fieldset :disabled="flipping || !balance">
           <legend>Твой выбор</legend>
           <div class="options">
             <label v-for="option in game.options" :key="option">
@@ -67,7 +79,7 @@ onMounted(() => table.value?.showModal())
             </label>
           </div>
         </fieldset>
-        <fieldset>
+        <fieldset :disabled="flipping">
           <legend>Ставка в фишках</legend>
           <div class="options">
             <label v-for="amount in stakes" :key="amount">
@@ -82,14 +94,20 @@ onMounted(() => table.value?.showModal())
             </label>
           </div>
         </fieldset>
-        <button class="launch" type="button" :disabled="!balance" @click="playRound">
-          {{ game.action }} · {{ stake }}
+        <button
+          class="launch"
+          type="button"
+          :disabled="!balance && !flipping"
+          :aria-disabled="flipping || !balance"
+          @click="playRound"
+        >
+          {{ flipping ? 'Подбрасываем…' : game.action + ' · ' + stake }}
         </button>
         <small ref="status" role="status" tabindex="-1"
           >{{ message || (balance ? 'Выплата при выигрыше ×2' : '') }}
-          <span v-if="!balance">Фишки закончились.</span>
+          <span v-if="!balance && !flipping">Фишки закончились.</span>
         </small>
-        <button v-if="!balance" class="restart" type="button" @click="startOver">
+        <button v-if="!balance && !flipping" class="restart" type="button" @click="startOver">
           Начать заново
         </button>
       </div>
@@ -274,7 +292,7 @@ input:disabled + span {
   font-weight: 600;
   cursor: pointer;
 }
-.launch:disabled {
+.launch[aria-disabled='true'] {
   background: #79564b;
   cursor: not-allowed;
 }
