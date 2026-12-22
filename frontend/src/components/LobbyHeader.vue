@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BrandLogo from './BrandLogo.vue'
 import LobbyNav from './LobbyNav.vue'
+import { balanceText } from '../demo'
 </script>
 
 <template>
@@ -21,7 +22,7 @@ import LobbyNav from './LobbyNav.vue'
           <circle cx="16" cy="16" r="11" pathLength="16" stroke-dasharray="1 1" stroke-width="5" />
           <circle cx="16" cy="16" r="8" />
           <path d="M16 11l4 5-4 5-4-5Z" fill="currentColor" /></svg
-        >1 000 фишек</span
+        >{{ balanceText }}</span
       >
     </div>
     <h1>Игровой зал</h1>

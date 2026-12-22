@@ -1,21 +1,36 @@
 <script setup lang="ts">
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { balance, balanceText, play, restart, rounds, stakes, type Game } from '../demo'
 
-const { game } = defineProps<{
-  game: {
-    name: string
-    image: string
-    suit: string
-    rules: string
-    options: readonly [string, string]
-    action: string
-  }
-}>()
+const { game } = defineProps<{ game: Game }>()
 defineEmits<{ close: [] }>()
 
 const table = useTemplateRef<HTMLDialogElement>('table')
+const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
 const stake = ref(25)
+const message = ref('')
+
+async function playRound() {
+  const round = play(game, choice.value, stake.value)
+  if (!round) return
+  const sign = round.change > 0 ? '+' : ''
+  message.value = `Раунд №${rounds.value.length} · ${round.result} · ${sign}${round.change} фишек`
+  if (stake.value > balance.value) stake.value = 25
+  if (!balance.value) {
+    await nextTick()
+    status.value?.focus()
+  }
+}
+
+async function startOver() {
+  if (!window.confirm('Очистить историю всех игр и начать заново с 1 000 фишек?')) return
+  restart()
+  choice.value = game.options[0]
+  message.value = 'Новая игра · 1 000 фишек'
+  await nextTick()
+  table.value?.querySelector<HTMLInputElement>('input[name="choice"]:checked')?.focus()
+}
 
 onMounted(() => table.value?.showModal())
 </script>
@@ -34,14 +49,16 @@ onMounted(() => table.value?.showModal())
           <img :src="game.image" width="600" height="414" alt="" />
         </div>
         <span class="caption"
-          ><span aria-hidden="true">{{ game.suit }}</span> Деморежим</span
+          ><span aria-hidden="true">{{ game.suit }}</span> {{ game.options.join(' / ') }}</span
         >
       </div>
       <form method="dialog"><button aria-label="Закрыть стол">×</button></form>
       <div class="controls">
-        <div class="balance">Баланс <strong>1 000 фишек</strong></div>
+        <div class="balance">
+          Баланс <strong>{{ balanceText }}</strong>
+        </div>
         <p>{{ game.rules }}</p>
-        <fieldset>
+        <fieldset :disabled="!balance">
           <legend>Твой выбор</legend>
           <div class="options">
             <label v-for="option in game.options" :key="option">
@@ -53,14 +70,28 @@ onMounted(() => table.value?.showModal())
         <fieldset>
           <legend>Ставка в фишках</legend>
           <div class="options">
-            <label v-for="amount in [25, 50, 100, 250]" :key="amount">
-              <input v-model="stake" type="radio" name="stake" :value="amount" />
+            <label v-for="amount in stakes" :key="amount">
+              <input
+                v-model="stake"
+                type="radio"
+                name="stake"
+                :value="amount"
+                :disabled="amount > balance"
+              />
               <span>{{ amount }}</span>
             </label>
           </div>
         </fieldset>
-        <button class="launch" type="button" disabled>{{ game.action }} · {{ stake }}</button>
-        <small>Запуск раундов пока недоступен</small>
+        <button class="launch" type="button" :disabled="!balance" @click="playRound">
+          {{ game.action }} · {{ stake }}
+        </button>
+        <small ref="status" role="status" tabindex="-1"
+          >{{ message || (balance ? 'Выплата при выигрыше ×2' : '') }}
+          <span v-if="!balance">Фишки закончились.</span>
+        </small>
+        <button v-if="!balance" class="restart" type="button" @click="startOver">
+          Начать заново
+        </button>
       </div>
     </div>
   </dialog>
@@ -224,16 +255,42 @@ input:focus-visible + span {
     border: none;
   }
 }
+input:disabled {
+  cursor: not-allowed;
+}
+input:disabled + span {
+  background: transparent;
+  color: #675f53;
+  border-style: dashed;
+  box-shadow: none;
+}
 .launch {
   width: 100%;
   padding: 14px;
   border: 0;
   border-radius: 5px;
-  background: #79564b;
+  background: var(--color-accent);
   color: var(--color-paper);
   font-weight: 600;
+  cursor: pointer;
+}
+.launch:disabled {
+  background: #79564b;
   cursor: not-allowed;
 }
+.restart {
+  display: block;
+  margin: 8px auto 0;
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.launch:focus-visible {
+  outline-color: var(--color-ink);
+}
+small span,
 small {
   display: block;
   margin-top: 8px;
