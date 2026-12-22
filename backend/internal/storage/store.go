@@ -14,6 +14,7 @@ import (
 
 const (
 	maxConnections  = 1
+	writeOptions    = "?_txlock=immediate&_busy_timeout=1000"
 	insertRecordSQL = "INSERT INTO secrets (hash, secret) VALUES (?, ?)"
 )
 
@@ -25,7 +26,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("путь к базе не задан")
 	}
-	db, err := sql.Open("sqlite", path)
+	db, err := sql.Open("sqlite", path+writeOptions)
 	if err != nil {
 		return nil, fmt.Errorf("открытие базы: %w", err)
 	}
@@ -40,12 +41,17 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		genesis BLOB NOT NULL CHECK(length(genesis) = %d),
 		raw_tx BLOB NOT NULL CHECK(length(raw_tx) > 0)
 	) STRICT`, common.HashLength, secrets.Size, common.HashLength, common.HashLength)
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		closeErr := db.Close()
-		if closeErr != nil {
-			return nil, fmt.Errorf("создание таблицы секретов: %w; закрытие базы: %w", err, closeErr)
+	for _, item := range []struct{ query, operation string }{
+		{schema, "создание таблицы секретов"},
+		{eventSchema, "создание таблиц событий"},
+	} {
+		if _, err := db.ExecContext(ctx, item.query); err != nil {
+			closeErr := db.Close()
+			if closeErr != nil {
+				return nil, fmt.Errorf("%s: %w; закрытие базы: %w", item.operation, err, closeErr)
+			}
+			return nil, fmt.Errorf("%s: %w", item.operation, err)
 		}
-		return nil, fmt.Errorf("создание таблицы секретов: %w", err)
 	}
 	return &Store{db: db}, nil
 }

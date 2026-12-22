@@ -24,7 +24,13 @@ func runCommand(args []string) error {
 	if len(args) == 3 && args[0] == "events" {
 		return showEvents(args[1], args[2])
 	}
-	return errors.New("использование: croupier [contract | open-round HASH | events FROM_BLOCK TO_BLOCK]")
+	if len(args) == 1 && args[0] == "sync-events" {
+		return runSyncEvents()
+	}
+	if len(args) == 1 && args[0] == "watch-events" {
+		return runEventCommand(true)
+	}
+	return errors.New("использование: croupier [contract | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
 }
 
 func showContract() error {

@@ -16,6 +16,8 @@ import (
 
 const MaxEventBlocks uint64 = 1000
 
+var ErrEventRequest = errors.New("ошибка запроса к узлу")
+
 type LogFilterer interface {
 	FilterLogs(context.Context, ethereum.FilterQuery) ([]types.Log, error)
 }
@@ -65,7 +67,10 @@ func (reader EventReader) Read(ctx context.Context, from, to uint64) ([]Event, e
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("чтение событий: ошибка запроса к узлу")
+		return nil, fmt.Errorf("чтение событий: %w", ErrEventRequest)
+	}
+	if logs == nil {
+		return nil, errors.New("узел не вернул список событий")
 	}
 	events := make([]Event, 0, len(logs))
 	for _, log := range logs {
