@@ -44,6 +44,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	for _, item := range []struct{ query, operation string }{
 		{schema, "создание таблицы секретов"},
 		{eventSchema, "создание таблиц событий"},
+		{revealSchema, "создание таблицы раскрытий"},
 	} {
 		if _, err := db.ExecContext(ctx, item.query); err != nil {
 			closeErr := db.Close()

@@ -19,6 +19,30 @@ func runOpenRound(value string) error {
 	if err != nil {
 		return err
 	}
+	return withCroupier(func(ctx context.Context, client *ethclient.Client, store *storage.Store, cfg config.OpenRound) error {
+		return openRound(ctx, client, store, cfg, commitment)
+	})
+}
+
+func runCheckReveal(value string) error {
+	round, err := parseRoundID(value)
+	if err != nil {
+		return err
+	}
+	return withCroupier(func(ctx context.Context, client *ethclient.Client, store *storage.Store, cfg config.OpenRound) error {
+		opener, err := rounds.New(client, store, cfg.Address, cfg.Key)
+		if err != nil {
+			return err
+		}
+		if err := opener.CheckReveal(ctx, round); err != nil {
+			return err
+		}
+		slog.Info("проверены открытие раунда, ставка и секрет", "round", round.String())
+		return nil
+	})
+}
+
+func withCroupier(action func(context.Context, *ethclient.Client, *storage.Store, config.OpenRound) error) error {
 	cfg, err := config.LoadOpenRound()
 	if err != nil {
 		return err
@@ -34,8 +58,7 @@ func runOpenRound(value string) error {
 	if err != nil {
 		return err
 	}
-	openErr := openRound(ctx, client, store, cfg, commitment)
-	return errors.Join(openErr, store.Close())
+	return errors.Join(action(ctx, client, store, cfg), store.Close())
 }
 
 func parseCommitment(value string) (common.Hash, error) {
