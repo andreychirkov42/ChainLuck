@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, useTemplateRef } from 'vue'
+import { onMounted, useTemplateRef } from 'vue'
+import { useAnimation } from '../useAnimation'
 
 const canvas = useTemplateRef<HTMLCanvasElement>('coin')
 const ink = '#103e34'
@@ -10,7 +11,7 @@ const durationMs = 1150
 const tossHeight = 103
 const coinRadius = 116
 let tails = false
-let cancelFlip: (() => void) | undefined
+const animate = useAnimation()
 
 function draw(angle: number, height: number) {
   const ctx = canvas.value?.getContext('2d')
@@ -87,35 +88,13 @@ function draw(angle: number, height: number) {
 }
 
 function flip(toTails: boolean) {
-  cancelFlip?.()
   const start = tails ? Math.PI : 0
   const rotation = (tails === toTails ? 6 : 7) * Math.PI
   tails = toTails
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const started = performance.now()
-  return new Promise<boolean>((resolve) => {
-    let frame = 0
-    cancelFlip = () => {
-      cancelAnimationFrame(frame)
-      cancelFlip = undefined
-      resolve(false)
-    }
-
-    function tick(now: number) {
-      const t = motion.matches ? 1 : Math.min(1, Math.max(0, now - started) / durationMs)
-      draw(start + rotation * t, 4 * t * (1 - t))
-      if (t < 1) frame = requestAnimationFrame(tick)
-      else {
-        cancelFlip = undefined
-        resolve(true)
-      }
-    }
-    tick(started)
-  })
+  return animate(durationMs, (t) => draw(start + rotation * t, 4 * t * (1 - t)))
 }
 
 onMounted(() => draw(0, 0))
-onUnmounted(() => cancelFlip?.())
 defineExpose({ flip })
 </script>
 
