@@ -19,20 +19,23 @@ type RoundTransaction struct {
 }
 
 func (store *Store) OpenRoundTransaction(ctx context.Context, hash common.Hash) (RoundTransaction, error) {
+	row := store.db.QueryRowContext(ctx, "SELECT nonce, genesis, raw_tx FROM open_rounds WHERE commitment = ?", hash[:])
+	return readTransaction(row)
+}
+
+func readTransaction(row *sql.Row) (RoundTransaction, error) {
 	var nonceText string
 	var genesis, raw []byte
-	err := store.db.QueryRowContext(ctx,
-		"SELECT nonce, genesis, raw_tx FROM open_rounds WHERE commitment = ?", hash[:],
-	).Scan(&nonceText, &genesis, &raw)
+	err := row.Scan(&nonceText, &genesis, &raw)
 	if err != nil {
-		return RoundTransaction{}, fmt.Errorf("чтение транзакции открытия раунда: %w", err)
+		return RoundTransaction{}, fmt.Errorf("чтение транзакции раунда: %w", err)
 	}
 	nonce, err := strconv.ParseUint(nonceText, 10, 64)
 	if err != nil || strconv.FormatUint(nonce, 10) != nonceText {
 		return RoundTransaction{}, errors.New("повреждён nonce транзакции в базе")
 	}
 	if len(genesis) != common.HashLength || common.BytesToHash(genesis) == (common.Hash{}) || len(raw) == 0 {
-		return RoundTransaction{}, errors.New("повреждена запись транзакции открытия раунда")
+		return RoundTransaction{}, errors.New("повреждена запись транзакции раунда")
 	}
 	return RoundTransaction{Nonce: nonce, Genesis: common.Hash(genesis), Raw: raw}, nil
 }

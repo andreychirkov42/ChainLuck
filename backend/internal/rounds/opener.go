@@ -60,11 +60,20 @@ func (opener Opener) Open(ctx context.Context, commitment common.Hash) (common.H
 	if err != nil {
 		return common.Hash{}, err
 	}
+	return opener.send(ctx, tx)
+}
+
+func (opener Opener) send(ctx context.Context, tx *types.Transaction) (common.Hash, error) {
 	hash := tx.Hash()
 	isIncluded, err := included(ctx, opener.client, hash)
 	if err != nil || isIncluded {
 		return hash, err
 	}
+	return opener.broadcast(ctx, tx)
+}
+
+func (opener Opener) broadcast(ctx context.Context, tx *types.Transaction) (common.Hash, error) {
+	hash := tx.Hash()
 	if err := opener.client.SendTransaction(ctx, tx); err != nil {
 		known, _, lookupErr := opener.client.TransactionByHash(ctx, hash)
 		if lookupErr == nil && known != nil && known.Hash() == hash {
