@@ -16,21 +16,26 @@ type ReceiptReader interface {
 }
 
 func included(ctx context.Context, client ReceiptReader, hash common.Hash) (bool, error) {
+	receipt, err := readReceipt(ctx, client, hash)
+	return receipt != nil, err
+}
+
+func readReceipt(ctx context.Context, client ReceiptReader, hash common.Hash) (*types.Receipt, error) {
 	receipt, err := client.TransactionReceipt(ctx, hash)
 	if errors.Is(err, ethereum.NotFound) {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, requestError(ctx, "чтение квитанции "+hash.Hex())
+		return nil, requestError(ctx, "чтение квитанции "+hash.Hex())
 	}
 	if receipt == nil || receipt.TxHash != hash || receipt.BlockNumber == nil ||
 		receipt.BlockNumber.Sign() < 0 || receipt.BlockHash == (common.Hash{}) {
-		return false, fmt.Errorf("неверная квитанция транзакции %s", hash.Hex())
+		return nil, fmt.Errorf("неверная квитанция транзакции %s", hash.Hex())
 	}
 	if receipt.Status != types.ReceiptStatusSuccessful {
-		return false, fmt.Errorf("транзакция %s завершилась ошибкой в блоке", hash.Hex())
+		return nil, fmt.Errorf("транзакция %s завершилась ошибкой в блоке", hash.Hex())
 	}
-	return true, nil
+	return receipt, nil
 }
 
 func WaitReceipt(ctx context.Context, client ReceiptReader, hash common.Hash) error {

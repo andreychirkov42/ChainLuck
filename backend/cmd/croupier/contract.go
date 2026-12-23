@@ -33,7 +33,10 @@ func runCommand(args []string) error {
 	if len(args) == 2 && args[0] == "bet" {
 		return showBet(args[1])
 	}
-	return errors.New("использование: croupier [contract | bet ROUND_ID | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
+	if len(args) == 2 && args[0] == "check-reveal" {
+		return runCheckReveal(args[1])
+	}
+	return errors.New("использование: croupier [contract | bet ROUND_ID | check-reveal ROUND_ID | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
 }
 
 func showContract() error {

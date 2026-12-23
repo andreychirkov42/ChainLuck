@@ -15,6 +15,13 @@ import (
 const contractABI = `[
 	{
 		"type": "function",
+		"name": "reveal",
+		"stateMutability": "nonpayable",
+		"inputs": [{"name": "roundId", "type": "uint256"}, {"name": "secret", "type": "bytes32"}],
+		"outputs": []
+	},
+	{
+		"type": "function",
 		"name": "commitments",
 		"stateMutability": "view",
 		"inputs": [{"name": "roundId", "type": "uint256"}],

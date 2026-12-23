@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math/big"
 
+	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -30,16 +31,20 @@ func (opener Opener) transaction(ctx context.Context, network networkState, comm
 	} else if err != nil {
 		return nil, err
 	}
+	data, err := opener.contract.OpenRoundData(commitment)
+	if err != nil {
+		return nil, err
+	}
+	return opener.restoreTransaction(network, record, data)
+}
+
+func (opener Opener) restoreTransaction(network networkState, record storage.RoundTransaction, data []byte) (*types.Transaction, error) {
 	if record.Genesis != network.genesis {
 		return nil, errors.New("сохранённая транзакция относится к другой локальной сети")
 	}
 	var tx types.Transaction
 	if err := tx.UnmarshalBinary(record.Raw); err != nil {
 		return nil, errors.New("повреждена подписанная транзакция в базе")
-	}
-	data, err := opener.contract.OpenRoundData(commitment)
-	if err != nil {
-		return nil, err
 	}
 	if err := opener.validateTransaction(&tx, network.chainID, record.Nonce, data); err != nil {
 		return nil, err
@@ -62,13 +67,13 @@ func (opener Opener) validateTransaction(tx *types.Transaction, chainID *big.Int
 		return errors.New("сохранённая транзакция адресована другому контракту")
 	}
 	if tx.Value().Sign() != 0 {
-		return errors.New("транзакция открытия раунда не должна переводить деньги")
+		return errors.New("транзакция крупье не должна переводить деньги")
 	}
 	if tx.Nonce() != nonce {
 		return errors.New("номер транзакции не совпадает с записью в базе")
 	}
 	if !bytes.Equal(tx.Data(), data) {
-		return errors.New("данные транзакции не соответствуют открытию этого раунда")
+		return errors.New("данные транзакции не соответствуют действию крупье")
 	}
 	return nil
 }

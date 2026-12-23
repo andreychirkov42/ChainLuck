@@ -11,9 +11,11 @@ import (
 const localChainID = 31337
 
 type networkState struct {
-	chainID *big.Int
-	genesis common.Hash
-	block   *big.Int
+	chainID   *big.Int
+	genesis   common.Hash
+	block     *big.Int
+	blockHash common.Hash
+	timestamp uint64
 }
 
 func (opener Opener) network(ctx context.Context) (networkState, error) {
@@ -22,7 +24,7 @@ func (opener Opener) network(ctx context.Context) (networkState, error) {
 		return networkState{}, requestError(ctx, "получение номера сети")
 	}
 	if chainID == nil || chainID.Cmp(big.NewInt(localChainID)) != 0 {
-		return networkState{}, errors.New("открытие раунда разрешено только в локальной сети 31337")
+		return networkState{}, errors.New("операции крупье разрешены только в локальной сети 31337")
 	}
 	genesis, err := opener.client.HeaderByNumber(ctx, big.NewInt(0))
 	if err != nil {
@@ -38,5 +40,6 @@ func (opener Opener) network(ctx context.Context) (networkState, error) {
 	if head == nil || head.Number == nil || head.Number.Sign() < 0 {
 		return networkState{}, errors.New("узел вернул неверный номер блока")
 	}
-	return networkState{chainID: new(big.Int).Set(chainID), genesis: genesis.Hash(), block: new(big.Int).Set(head.Number)}, nil
+	return networkState{chainID: new(big.Int).Set(chainID), genesis: genesis.Hash(), block: new(big.Int).Set(head.Number),
+		blockHash: head.Hash(), timestamp: head.Time}, nil
 }
