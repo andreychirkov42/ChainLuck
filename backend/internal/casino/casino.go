@@ -15,6 +15,26 @@ import (
 const contractABI = `[
 	{
 		"type": "function",
+		"name": "commitments",
+		"stateMutability": "view",
+		"inputs": [{"name": "roundId", "type": "uint256"}],
+		"outputs": [{"type": "bytes32"}]
+	},
+	{
+		"type": "function",
+		"name": "bets",
+		"stateMutability": "view",
+		"inputs": [{"name": "roundId", "type": "uint256"}],
+		"outputs": [
+			{"name": "player", "type": "address"},
+			{"name": "amount", "type": "uint256"},
+			{"name": "playerSeed", "type": "bytes32"},
+			{"name": "deadline", "type": "uint256"},
+			{"name": "status", "type": "uint8"}
+		]
+	},
+	{
+		"type": "function",
 		"name": "croupier",
 		"stateMutability": "view",
 		"inputs": [],
@@ -107,8 +127,8 @@ func (casino Casino) State(ctx context.Context, block *big.Int) (State, error) {
 	return State{Croupier: owner, RoundCount: count}, nil
 }
 
-func (casino Casino) call(ctx context.Context, method string, block *big.Int) ([]any, error) {
-	data, err := casino.abi.Pack(method)
+func (casino Casino) call(ctx context.Context, method string, block *big.Int, args ...any) ([]any, error) {
+	data, err := casino.abi.Pack(method, args...)
 	if err != nil {
 		return nil, fmt.Errorf("кодирование вызова %s: %w", method, err)
 	}
@@ -119,11 +139,12 @@ func (casino Casino) call(ctx context.Context, method string, block *big.Int) ([
 		}
 		return nil, fmt.Errorf("%s: ошибка запроса к узлу", method)
 	}
-	if len(result) != abiWordSize {
+	outputCount := len(casino.abi.Methods[method].Outputs)
+	if len(result) != abiWordSize*outputCount {
 		return nil, fmt.Errorf("%s: неверный размер ответа контракта", method)
 	}
 	values, err := casino.abi.Unpack(method, result)
-	if err != nil || len(values) != 1 {
+	if err != nil || len(values) != outputCount {
 		return nil, fmt.Errorf("%s: неверный ответ контракта", method)
 	}
 	return values, nil
