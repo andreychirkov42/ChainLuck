@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { balance, balanceText, play, restart, rounds, stakes, type Game } from '../demo'
 import DiceRoll from './DiceRoll.vue'
 import CoinFlip from './CoinFlip.vue'
+import RouletteWheel from './RouletteWheel.vue'
 
 const { game } = defineProps<{ game: Game }>()
 defineEmits<{ close: [] }>()
@@ -10,6 +11,12 @@ defineEmits<{ close: [] }>()
 const table = useTemplateRef<HTMLDialogElement>('table')
 const coin = useTemplateRef('coin')
 const dice = useTemplateRef('dice')
+const wheel = useTemplateRef('wheel')
+const progress = {
+  coin: 'Монетка в воздухе…',
+  dice: 'Кубик в движении…',
+  roulette: 'Колесо вращается…',
+}
 const animating = ref(false)
 const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
@@ -22,10 +29,11 @@ async function playRound() {
   if (!round) return
   const animation =
     coin.value?.flip(round.result === game.options[1]) ??
-    (round.die !== undefined ? dice.value?.roll(round.die) : undefined)
+    (round.die !== undefined ? dice.value?.roll(round.die) : undefined) ??
+    (round.sector !== undefined ? wheel.value?.spin(round.sector) : undefined)
   if (animation) {
     animating.value = true
-    message.value = game.id === 'dice' ? 'Кубик в движении…' : 'Монетка в воздухе…'
+    message.value = progress[game.id]
     const completed = await animation
     animating.value = false
     if (!completed) return
@@ -64,7 +72,7 @@ onMounted(() => table.value?.showModal())
           </svg>
           <CoinFlip v-if="game.id === 'coin'" ref="coin" />
           <DiceRoll v-else-if="game.id === 'dice'" ref="dice" />
-          <img v-else :src="game.image" width="600" height="414" alt="" />
+          <RouletteWheel v-else ref="wheel" />
         </div>
         <span class="caption"
           ><span aria-hidden="true">{{ game.suit }}</span> {{ game.options.join(' / ') }}</span
@@ -107,7 +115,13 @@ onMounted(() => table.value?.showModal())
           :aria-disabled="animating || !balance"
           @click="playRound"
         >
-          {{ animating ? 'Бросок…' : game.action + ' · ' + stake }}
+          {{
+            animating
+              ? game.id === 'roulette'
+                ? 'Вращение…'
+                : 'Бросок…'
+              : game.action + ' · ' + stake
+          }}
         </button>
         <small ref="status" role="status" tabindex="-1"
           >{{ message || (balance ? 'Выплата при выигрыше ×2' : '') }}
@@ -165,12 +179,6 @@ svg {
   transform: translateX(-50%);
   color: var(--color-gold);
   opacity: 0.6;
-}
-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 10px 6px #03241c99);
 }
 .caption {
   color: var(--color-gold);
