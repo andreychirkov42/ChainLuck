@@ -33,7 +33,7 @@ function draw(game: Game) {
   }
   if (game.id === 'dice') {
     const number = Math.floor(random * 6) + 1
-    return { outcome: game.options[number <= 3 ? 0 : 1], result: 'Выпало ' + number }
+    return { outcome: game.options[number <= 3 ? 0 : 1], result: 'Выпало ' + number, die: number }
   }
   const number = Math.floor(random * 37)
   if (number === 0) return { outcome: null, result: 'Ноль' }
@@ -43,12 +43,12 @@ function draw(game: Game) {
 
 export function play(game: Game, choice: string, stake: number) {
   if (!stakes.includes(stake) || stake > balance.value || !game.options.includes(choice)) return
-  const { outcome, result } = draw(game)
+  const { outcome, result, die } = draw(game)
   const change = choice === outcome ? stake : -stake
   balance.value += change
   const round = { game: game.name, choice, stake, result, change }
   rounds.value.unshift(round)
-  return round
+  return { ...round, die }
 }
 
 export function restart() {
