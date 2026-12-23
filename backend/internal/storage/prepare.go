@@ -39,7 +39,7 @@ func (store *Store) PrepareSecrets(ctx context.Context, target int) (int, error)
 func rollback(tx *sql.Tx, cause error) error {
 	err := tx.Rollback()
 	if err != nil && !errors.Is(err, sql.ErrTxDone) {
-		return fmt.Errorf("%w; отмена подготовки секретов: %w", cause, err)
+		return fmt.Errorf("%w; отмена транзакции базы: %w", cause, err)
 	}
 	return cause
 }

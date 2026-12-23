@@ -25,19 +25,27 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	dbPath, err := LoadDBPath()
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{RPCURL: rpcURL, DBPath: dbPath}, nil
+}
+
+func LoadDBPath() (string, error) {
 	dbPath := os.Getenv("DB_PATH")
 	if dbPath == "" {
 		dbPath = defaultDBPath
 	}
 	if strings.TrimSpace(dbPath) != dbPath || strings.ContainsAny(dbPath, "\x00\r\n?*") ||
 		strings.HasPrefix(dbPath, "file:") || dbPath == ":memory:" {
-		return Config{}, errors.New("DB_PATH должен указывать обычный файл базы")
+		return "", errors.New("DB_PATH должен указывать обычный файл базы")
 	}
 	extension := filepath.Ext(dbPath)
 	if extension != ".db" && extension != ".sqlite" {
-		return Config{}, errors.New("DB_PATH должен оканчиваться на .db или .sqlite")
+		return "", errors.New("DB_PATH должен оканчиваться на .db или .sqlite")
 	}
-	return Config{RPCURL: rpcURL, DBPath: dbPath}, nil
+	return dbPath, nil
 }
 
 func loadRPCURL() (string, error) {

@@ -100,7 +100,7 @@ func TestReadEventsRejectsInvalidRangesBeforeRPC(t *testing.T) {
 
 func TestReadEventsAllowsEmptyAndBoundaryRanges(t *testing.T) {
 	reader, err := NewEventReader(filterFunc(func(context.Context, ethereum.FilterQuery) ([]types.Log, error) {
-		return nil, nil
+		return []types.Log{}, nil
 	}), roundLog().Address)
 	if err != nil {
 		t.Fatal(err)
