@@ -1,14 +1,15 @@
 import { computed, ref } from 'vue'
 
 export type Game = {
-  id: 'coin' | 'dice' | 'roulette'
   name: string
   image: string
   suit: string
   rules: string
-  options: readonly [string, string]
   action: string
-}
+} & (
+  | { id: 'coin'; options: readonly [string, string] }
+  | { id: 'dice' | 'roulette'; options: readonly [string, string, string] }
+)
 
 type Round = {
   game: string
@@ -22,8 +23,33 @@ const initialBalance = 1000
 export const redNumbers = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
 export const stakes = [25, 50, 100, 250]
 export const balance = ref(initialBalance)
-export const balanceText = computed(() => balance.value.toLocaleString('ru-RU') + ' фишек')
+export const balanceText = computed(() => formatChips(balance.value))
 export const rounds = ref<Round[]>([])
+
+const plurals = new Intl.PluralRules('ru')
+
+export function formatChips(amount: number) {
+  const form = plurals.select(amount)
+  const unit = form === 'one' ? 'фишка' : form === 'few' ? 'фишки' : 'фишек'
+  return amount.toLocaleString('ru-RU') + ' ' + unit
+}
+
+export function stakeError(stake: number, factor: number) {
+  if (!Number.isSafeInteger(stake) || stake < 1) return 'Введи целое число от 1.'
+  if (stake > balance.value) return 'Ставка превышает баланс.'
+  if (
+    !Number.isSafeInteger(stake * factor) ||
+    !Number.isSafeInteger(balance.value - stake + stake * factor)
+  )
+    return 'Слишком большая сумма для расчёта. Уменьши ставку.'
+  return ''
+}
+
+export function multiplier(game: Game, choice: string) {
+  if (game.id === 'roulette' && choice === game.options[2]) return 36
+  if (game.id === 'dice' && choice === game.options[2]) return 5
+  return 2
+}
 
 function draw(game: Game) {
   const random = Math.random()
@@ -32,23 +58,29 @@ function draw(game: Game) {
     return { outcome, result: outcome }
   }
   if (game.id === 'dice') {
-    const number = Math.floor(random * 6) + 1
-    return { outcome: game.options[number <= 3 ? 0 : 1], result: 'Выпало ' + number, die: number }
+    const pair = Math.floor(random * 36)
+    const first = (pair % 6) + 1
+    const second = Math.floor(pair / 6) + 1
+    const sum = first + second
+    const outcome = game.options[sum < 7 ? 0 : sum > 7 ? 1 : 2]
+    return { outcome, result: `${first} + ${second} = ${sum}`, dice: [first, second] as const }
   }
   const number = Math.floor(random * 37)
-  if (number === 0) return { outcome: null, result: 'Ноль', sector: number }
+  if (number === 0) return { outcome: game.options[2], result: 'Ноль', sector: number }
   const outcome = game.options[redNumbers.includes(number) ? 0 : 1]
   return { outcome, result: number + ' · ' + outcome, sector: number }
 }
 
 export function play(game: Game, choice: string, stake: number) {
-  if (!stakes.includes(stake) || stake > balance.value || !game.options.includes(choice)) return
-  const { outcome, result, die, sector } = draw(game)
-  const change = choice === outcome ? stake : -stake
+  const factor = multiplier(game, choice)
+  if (!game.options.includes(choice) || stakeError(stake, factor)) return
+  const { outcome, result, dice, sector } = draw(game)
+  const payout = choice === outcome ? stake * factor : 0
+  const change = payout - stake
   balance.value += change
   const round = { game: game.name, choice, stake, result, change }
   rounds.value.unshift(round)
-  return { ...round, die, sector }
+  return { ...round, dice, sector }
 }
 
 export function restart() {

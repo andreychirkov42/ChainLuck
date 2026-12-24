@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
-import { rounds } from '../demo'
+import { formatChips, rounds } from '../demo'
 
 const historyDialog = useTemplateRef<HTMLDialogElement>('history')
 const fairnessDialog = useTemplateRef<HTMLDialogElement>('fairness')
@@ -29,7 +29,7 @@ function openDialog(dialog: HTMLDialogElement | null) {
         <strong>{{ round.game }} · {{ round.choice }}</strong>
         <div>Ставка {{ round.stake }} · {{ round.result }}</div>
         <b :class="{ loss: round.change < 0 }"
-          >{{ round.change > 0 ? '+' : '' }}{{ round.change }} фишек</b
+          >{{ round.change > 0 ? '+' : '' }}{{ formatChips(round.change) }}</b
         >
       </li>
     </ol>
