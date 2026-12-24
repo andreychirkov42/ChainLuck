@@ -3,13 +3,10 @@ package storage
 import (
 	"errors"
 	"math"
-	"math/big"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
 	"github.com/ethereum/go-ethereum/common"
 )
-
-const uint256Bits = 256
 
 func validateEventRange(from, to uint64) error {
 	if from > to || to > math.MaxInt64 || to-from >= casino.MaxEventBlocks {
@@ -49,25 +46,8 @@ func validateEventBatch(batch EventBatch) error {
 }
 
 func validateStoredEvent(event casino.Event) error {
-	if !isUint256(event.RoundID) || event.BlockNumber > math.MaxInt64 || uint64(event.LogIndex) > math.MaxInt64 ||
-		event.BlockHash == (common.Hash{}) || event.TxHash == (common.Hash{}) {
-		return errors.New("неверные номер раунда или положение события")
+	if event.BlockNumber > math.MaxInt64 || uint64(event.LogIndex) > math.MaxInt64 {
+		return errors.New("неверное положение события")
 	}
-	switch event.Name {
-	case "RoundOpened":
-		if event.Commitment == (common.Hash{}) {
-			return errors.New("в событии открытия раунда отсутствует хеш секрета")
-		}
-	case "BetPlaced":
-		if event.Player == (common.Address{}) || !isUint256(event.Amount) || !isUint256(event.Deadline) {
-			return errors.New("в событии ставки неверны игрок, сумма или срок")
-		}
-	default:
-		return errors.New("неизвестное событие казино")
-	}
-	return nil
-}
-
-func isUint256(value *big.Int) bool {
-	return value != nil && value.Sign() > 0 && value.BitLen() <= uint256Bits
+	return casino.ValidateEvent(event)
 }

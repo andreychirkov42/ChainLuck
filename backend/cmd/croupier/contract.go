@@ -15,8 +15,17 @@ func runCommand(args []string) error {
 	if len(args) == 0 {
 		return run()
 	}
-	if len(args) == 1 && args[0] == "contract" {
-		return showContract()
+	if len(args) == 1 {
+		switch args[0] {
+		case "contract":
+			return showContract()
+		case "check-queue":
+			return runCheckQueue()
+		case "watch-queue":
+			return runWatchQueue()
+		case "sync-events", "watch-events", "pending-bets":
+			return runEventCommand(args[0])
+		}
 	}
 	if len(args) == 2 && args[0] == "open-round" {
 		return runOpenRound(args[1])
@@ -24,19 +33,13 @@ func runCommand(args []string) error {
 	if len(args) == 3 && args[0] == "events" {
 		return showEvents(args[1], args[2])
 	}
-	if len(args) == 1 && args[0] == "sync-events" {
-		return runSyncEvents()
-	}
-	if len(args) == 1 && args[0] == "watch-events" {
-		return runEventCommand(true)
-	}
 	if len(args) == 2 && args[0] == "bet" {
 		return showBet(args[1])
 	}
 	if len(args) == 2 && args[0] == "check-reveal" {
 		return runCheckReveal(args[1])
 	}
-	return errors.New("использование: croupier [contract | bet ROUND_ID | check-reveal ROUND_ID | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events]")
+	return errors.New("использование: croupier [contract | bet ROUND_ID | check-reveal ROUND_ID | check-queue | watch-queue | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events | pending-bets]")
 }
 
 func showContract() error {

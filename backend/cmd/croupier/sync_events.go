@@ -13,6 +13,7 @@ import (
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
+	"github.com/andreychirkov42/ChainLuck/backend/internal/rounds"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -25,11 +26,7 @@ type eventNode interface {
 	HeaderByNumber(context.Context, *big.Int) (*types.Header, error)
 }
 
-func runSyncEvents() error {
-	return runEventCommand(false)
-}
-
-func runEventCommand(shouldWatch bool) error {
+func runEventCommand(command string) error {
 	cfg, err := config.LoadContract()
 	if err != nil {
 		return err
@@ -52,7 +49,27 @@ func runEventCommand(shouldWatch bool) error {
 		return err
 	}
 	cancel()
-	return errors.Join(processEventCommand(ctx, client, store, cfg.Address, shouldWatch), store.Close())
+	var commandErr error
+	if command == "pending-bets" {
+		commandErr = showPendingBets(ctx, client, store, cfg.Address)
+	} else {
+		commandErr = processEventCommand(ctx, client, store, cfg.Address, command == "watch-events")
+	}
+	return errors.Join(commandErr, store.Close())
+}
+
+func showPendingBets(parent context.Context, node rounds.BetReader, store *storage.Store, address common.Address) error {
+	ctx, cancel := context.WithTimeout(parent, rpcTimeout)
+	defer cancel()
+	events, err := rounds.PendingBets(ctx, node, store, address)
+	if err != nil {
+		return err
+	}
+	for _, event := range events {
+		slog.Info("активная ставка", "round", event.RoundID.String(), "deadline", event.Deadline.String(), "block", event.BlockNumber)
+	}
+	slog.Info("очередь ставок", "count", len(events))
+	return nil
 }
 
 func processEventCommand(ctx context.Context, client eventNode, store *storage.Store, address common.Address, shouldWatch bool) error {

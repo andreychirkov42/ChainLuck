@@ -53,7 +53,7 @@ func (store *Store) SaveEventBatch(ctx context.Context, batch EventBatch) error 
 		return rollback(tx, err)
 	}
 	for _, event := range batch.Events {
-		payload, err := json.Marshal(event)
+		payload, err := json.Marshal(event) // #nosec G117 -- Значение раскрытия уже опубликовано контрактом.
 		if err != nil {
 			return rollback(tx, fmt.Errorf("кодирование события: %w", err))
 		}

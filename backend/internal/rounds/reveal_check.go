@@ -31,6 +31,10 @@ func (opener Opener) revealState(ctx context.Context, round *big.Int) (revealSta
 	if err != nil {
 		return revealState{}, err
 	}
+	return opener.revealStateAt(ctx, round, network)
+}
+
+func (opener Opener) revealStateAt(ctx context.Context, round *big.Int, network networkState) (revealState, error) {
 	state, err := opener.contract.State(ctx, network.block)
 	if err != nil {
 		return revealState{}, err
@@ -81,7 +85,7 @@ func (opener Opener) checkOpening(ctx context.Context, network networkState, rou
 func (opener Opener) checkHeader(ctx context.Context, number *big.Int, hash common.Hash) error {
 	header, err := opener.client.HeaderByNumber(ctx, number)
 	if err != nil {
-		return requestError(ctx, "проверка блока раунда")
+		return casino.ReadError(ctx, "проверка блока раунда", err)
 	}
 	if header == nil || header.Number == nil || header.Number.Cmp(number) != 0 || header.Hash() != hash {
 		return errors.New("блок раунда изменился")
@@ -93,14 +97,24 @@ func (opener Opener) checkActive(ctx context.Context, state revealState) error {
 	if state.bet.Status != casino.BetActive {
 		return errors.New("для раскрытия нужна активная ставка")
 	}
-	if state.bet.Deadline.Cmp(new(big.Int).SetUint64(state.network.timestamp)) <= 0 {
+	if state.bet.Deadline.Cmp(new(big.Int).SetUint64(state.network.timestamp)) < 0 {
 		return errors.New("срок раскрытия истёк")
 	}
+	return opener.checkLatest(ctx, state.network)
+}
+
+func (opener Opener) checkLatest(ctx context.Context, network networkState) error {
 	head, err := opener.client.HeaderByNumber(ctx, nil)
 	if err != nil {
-		return requestError(ctx, "проверка последнего блока перед раскрытием")
+		return casino.ReadError(ctx, "проверка последнего блока перед раскрытием", err)
 	}
-	if head == nil || head.Number == nil || head.Hash() != state.network.blockHash {
+	if head == nil || head.Number == nil || !head.Number.IsUint64() {
+		return errors.New("неверный последний блок")
+	}
+	if head.Number.Cmp(network.block) > 0 {
+		return ErrQueueChanged
+	}
+	if head.Number.Cmp(network.block) != 0 || head.Hash() != network.blockHash {
 		return errors.New("последний блок изменился, повторите проверку ставки")
 	}
 	return nil

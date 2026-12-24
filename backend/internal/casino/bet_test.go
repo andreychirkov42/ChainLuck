@@ -17,7 +17,8 @@ func betReply() []byte {
 	data = append(data, new(big.Int).Lsh(big.NewInt(1), 200).FillBytes(make([]byte, 32))...)
 	data = append(data, make([]byte, 32)...)
 	data = append(data, common.LeftPadBytes(big.NewInt(1800000300).Bytes(), 32)...)
-	return append(data, common.LeftPadBytes([]byte{1}, 32)...)
+	data = append(data, common.LeftPadBytes([]byte{1}, 32)...)
+	return append(data, make([]byte, 64)...)
 }
 func TestBetReadsCommitmentAndStateOnSameBlock(t *testing.T) {
 	round := new(big.Int).Lsh(big.NewInt(1), 200)
@@ -79,7 +80,7 @@ func TestBetRejectsMalformedStateWithoutPartialResult(t *testing.T) {
 				case "extra":
 					return append(data, make([]byte, 32)...), nil
 				case "status":
-					data[len(data)-1] = 4
+					data[159] = 4
 				case "player":
 					clear(data[:32])
 				case "amount":
@@ -87,7 +88,7 @@ func TestBetRejectsMalformedStateWithoutPartialResult(t *testing.T) {
 				case "deadline":
 					clear(data[96:128])
 				case "none fields":
-					data[len(data)-1] = 0
+					data[159] = 0
 				case "rpc":
 					return nil, errors.New("private-token")
 				}
@@ -109,7 +110,7 @@ func TestBetAllowsOpenRoundWithoutBet(t *testing.T) {
 		if bytes.Equal(msg.Data[:4], selector("commitments(uint256)")) {
 			return common.HexToHash("0xc1").Bytes(), nil
 		}
-		return make([]byte, 160), nil
+		return make([]byte, 224), nil
 	})
 	contract, err := New(client, common.HexToAddress("0x9876"))
 	if err != nil {

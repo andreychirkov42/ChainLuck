@@ -42,7 +42,10 @@ func (opener Opener) Reveal(ctx context.Context, round *big.Int, gasLimit uint64
 		return hash, err
 	}
 	if receipt != nil {
-		if receipt.BlockNumber.Cmp(state.network.block) > 0 || state.bet.Status != casino.BetSettled {
+		if receipt.BlockNumber.Cmp(state.network.block) > 0 {
+			return hash, ErrQueueChanged
+		}
+		if state.bet.Status != casino.BetSettled {
 			return hash, errors.New("квитанция раскрытия не подтверждена состоянием ставки")
 		}
 		return hash, opener.checkHeader(ctx, receipt.BlockNumber, receipt.BlockHash)
