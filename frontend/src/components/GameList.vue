@@ -11,10 +11,11 @@ const games = [
     suit: '♦',
     name: 'Рулетка',
     image: roulette,
-    options: ['Красное', 'Чёрное'],
+    options: ['Красное', 'Чёрное', 'Ноль'],
+    summary: 'Цвет или ноль',
     action: 'Крутить',
     rules:
-      'Выбери цвет сектора, на котором остановится шарик. Если выпадет ноль, оба цвета проигрывают.',
+      'Выбери красное, чёрное или ноль. Если шарик остановится на нуле, выиграет только ставка на ноль.',
   },
   {
     id: 'coin',
@@ -22,6 +23,7 @@ const games = [
     name: 'Монетка',
     image: coin,
     options: ['Орёл', 'Решка'],
+    summary: 'Орёл или решка',
     action: 'Подбросить',
     rules: 'Выбери сторону монеты. Если после броска она окажется сверху, ты выиграешь.',
   },
@@ -30,10 +32,11 @@ const games = [
     suit: '♣',
     name: 'Кости',
     image: dice,
-    options: ['1–3', '4–6'],
-    action: 'Бросить кубик',
+    options: ['Меньше 7', 'Больше 7', 'Ровно 7'],
+    summary: 'Сумма двух костей',
+    action: 'Бросить кости',
     rules:
-      'Выбери диапазон от 1 до 3 или от 4 до 6. Для победы число на кубике должно попасть в выбранный диапазон.',
+      'Угадай, какой будет сумма очков на двух кубиках — меньше семи, больше семи или ровно семь.',
   },
 ] as const
 const selected = ref<(typeof games)[number]>()
@@ -53,7 +56,7 @@ const selected = ref<(typeof games)[number]>()
         ><span aria-hidden="true">{{ game.suit }}</span> Стол № 0{{ index + 1 }}</span
       >
       <span class="name">{{ game.name }}</span>
-      <span>{{ game.options[0] }} или {{ game.options[1].toLowerCase() }}</span>
+      <span>{{ game.summary }}</span>
       <span class="scene" aria-hidden="true">
         <svg viewBox="-125 -125 250 250" fill="none" stroke="currentColor" stroke-width=".34">
           <ellipse v-for="n in 60" :key="n" rx="39" ry="107" :transform="`rotate(${n * 3})`" />

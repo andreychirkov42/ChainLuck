@@ -1,6 +1,17 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, useTemplateRef } from 'vue'
-import { balance, balanceText, play, restart, rounds, stakes, type Game } from '../demo'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import {
+  balance,
+  balanceText,
+  formatChips,
+  multiplier,
+  play,
+  restart,
+  rounds,
+  stakeError,
+  stakes,
+  type Game,
+} from '../demo'
 import DiceRoll from './DiceRoll.vue'
 import CoinFlip from './CoinFlip.vue'
 import RouletteWheel from './RouletteWheel.vue'
@@ -10,26 +21,41 @@ defineEmits<{ close: [] }>()
 
 const table = useTemplateRef<HTMLDialogElement>('table')
 const coin = useTemplateRef('coin')
-const dice = useTemplateRef('dice')
+const firstDie = useTemplateRef('firstDie')
+const secondDie = useTemplateRef('secondDie')
 const wheel = useTemplateRef('wheel')
 const progress = {
   coin: 'Монетка в воздухе…',
-  dice: 'Кубик в движении…',
+  dice: 'Кости в движении…',
   roulette: 'Колесо вращается…',
 }
 const animating = ref(false)
 const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
-const stake = ref(25)
+const amountText = ref(balance.value >= 25 ? '25' : '')
+const stake = computed(() => (/^\d+$/.test(amountText.value) ? Number(amountText.value) : NaN))
+const factor = computed(() => multiplier(game, choice.value))
+const error = computed(() =>
+  balance.value && !animating.value ? stakeError(stake.value, factor.value) : '',
+)
 const message = ref('')
 
+function selectAmount(amount: number) {
+  amountText.value = String(amount)
+  message.value = ''
+}
+
 async function playRound() {
-  if (animating.value) return
+  if (animating.value || error.value) return
   const round = play(game, choice.value, stake.value)
   if (!round) return
   const animation =
     coin.value?.flip(round.result === game.options[1]) ??
-    (round.die !== undefined ? dice.value?.roll(round.die) : undefined) ??
+    (round.dice && firstDie.value && secondDie.value
+      ? Promise.all([firstDie.value.roll(round.dice[0]), secondDie.value.roll(round.dice[1])]).then(
+          ([first, second]) => first && second,
+        )
+      : undefined) ??
     (round.sector !== undefined ? wheel.value?.spin(round.sector) : undefined)
   if (animation) {
     animating.value = true
@@ -39,8 +65,7 @@ async function playRound() {
     if (!completed) return
   }
   const sign = round.change > 0 ? '+' : ''
-  message.value = `Раунд №${rounds.value.length} · ${round.result} · ${sign}${round.change} фишек`
-  if (stake.value > balance.value) stake.value = 25
+  message.value = `Раунд №${rounds.value.length} · ${round.result} · ${sign}${formatChips(round.change)}`
   if (!balance.value) {
     await nextTick()
     status.value?.focus()
@@ -50,6 +75,7 @@ async function playRound() {
 async function startOver() {
   if (!window.confirm('Очистить историю всех игр и начать заново с 1 000 фишек?')) return
   restart()
+  amountText.value = '25'
   choice.value = game.options[0]
   message.value = 'Новая игра · 1 000 фишек'
   await nextTick()
@@ -71,7 +97,10 @@ onMounted(() => table.value?.showModal())
             <circle r="104" stroke-width=".4" />
           </svg>
           <CoinFlip v-if="game.id === 'coin'" ref="coin" />
-          <DiceRoll v-else-if="game.id === 'dice'" ref="dice" />
+          <div v-else-if="game.id === 'dice'" class="dice">
+            <DiceRoll ref="firstDie" />
+            <DiceRoll ref="secondDie" />
+          </div>
           <RouletteWheel v-else ref="wheel" />
         </div>
         <span class="caption"
@@ -84,35 +113,52 @@ onMounted(() => table.value?.showModal())
           Баланс <strong>{{ animating ? '…' : balanceText }}</strong>
         </div>
         <p>{{ game.rules }}</p>
-        <fieldset :disabled="animating || !balance">
+        <fieldset :disabled="animating || !balance" @change="message = ''">
           <legend>Твой выбор</legend>
           <div class="options">
             <label v-for="option in game.options" :key="option">
               <input v-model="choice" type="radio" name="choice" :value="option" />
-              <span>{{ option }}</span>
+              <span
+                >{{ option }}<b>×{{ multiplier(game, option) }}</b></span
+              >
             </label>
           </div>
         </fieldset>
-        <fieldset :disabled="animating">
-          <legend>Ставка в фишках</legend>
+        <fieldset :disabled="animating || !balance">
+          <legend id="stake-label">Ставка в фишках</legend>
+          <input
+            v-model="amountText"
+            class="amount"
+            type="text"
+            inputmode="numeric"
+            aria-labelledby="stake-label"
+            aria-describedby="stake-hint"
+            :aria-invalid="!!error"
+            @input="message = ''"
+          />
           <div class="options">
-            <label v-for="amount in stakes" :key="amount">
-              <input
-                v-model="stake"
-                type="radio"
-                name="stake"
-                :value="amount"
-                :disabled="amount > balance"
-              />
-              <span>{{ amount }}</span>
-            </label>
+            <button
+              type="button"
+              class="preset"
+              v-for="amount in stakes"
+              :key="amount"
+              :aria-pressed="stake === amount"
+              :disabled="amount > balance"
+              @click="selectAmount(amount)"
+            >
+              {{ amount }}
+            </button>
           </div>
+          <small id="stake-hint" aria-live="polite" :class="{ error: !!error }">{{
+            error ||
+            (balance && !animating ? 'Выплата при выигрыше — ' + formatChips(stake * factor) : '')
+          }}</small>
         </fieldset>
         <button
           class="launch"
           type="button"
-          :disabled="!balance && !animating"
-          :aria-disabled="animating || !balance"
+          :disabled="!animating && !balance"
+          :aria-disabled="animating || !balance || !!error"
           @click="playRound"
         >
           {{
@@ -120,11 +166,13 @@ onMounted(() => table.value?.showModal())
               ? game.id === 'roulette'
                 ? 'Вращение…'
                 : 'Бросок…'
-              : game.action + ' · ' + stake
+              : error || !balance
+                ? game.action
+                : game.action + ' · ' + stake
           }}
         </button>
         <small ref="status" role="status" tabindex="-1"
-          >{{ message || (balance ? 'Выплата при выигрыше ×2' : '') }}
+          >{{ message }}
           <span v-if="!balance && !animating">Фишки закончились.</span>
         </small>
         <button v-if="!balance && !animating" class="restart" type="button" @click="startOver">
@@ -165,6 +213,34 @@ h2 {
   align-self: flex-start;
   margin: 0 24px;
   font: 2.25rem/1.1 var(--display-font);
+}
+.dice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 600 / 414;
+  overflow: hidden;
+}
+.dice canvas {
+  flex: 0 0 80%;
+  min-width: 0;
+  margin-inline: -20%;
+}
+.dice canvas:first-child {
+  transform: translateY(-9%);
+}
+.dice canvas:last-child {
+  transform: translateY(9%);
+}
+label:has(b) {
+  flex-basis: 5.2em;
+}
+label:has(b) span {
+  padding-block: 8px;
+}
+label b {
+  font-size: 0.85em;
 }
 .scene {
   position: relative;
@@ -243,7 +319,48 @@ label span {
   border-radius: 5px;
   font-weight: 600;
 }
-input {
+.amount,
+.preset {
+  border: 1px solid #897052;
+  border-radius: 5px;
+  min-height: 44px;
+}
+.amount {
+  width: 100%;
+  padding: 6px 12px;
+  background: #fffdf6;
+  margin-bottom: 8px;
+}
+.amount[aria-invalid='true'] {
+  border-color: var(--color-accent);
+}
+.error {
+  color: var(--color-accent);
+}
+#stake-hint {
+  min-height: 1.45em;
+}
+.preset {
+  flex: 1 0 3.5em;
+  background: transparent;
+  cursor: pointer;
+}
+.preset[aria-pressed='true'] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: bold;
+  text-decoration: underline;
+}
+.preset:focus-visible {
+  outline-color: var(--color-accent);
+}
+.preset:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+  color: #675f53;
+  background: transparent;
+}
+label input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -276,7 +393,7 @@ input:focus-visible + span {
     min-height: 44px;
     cursor: pointer;
   }
-  input {
+  label input {
     position: static;
     width: 1em;
     height: 1em;
