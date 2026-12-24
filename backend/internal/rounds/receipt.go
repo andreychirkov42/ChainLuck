@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -26,7 +27,7 @@ func readReceipt(ctx context.Context, client ReceiptReader, hash common.Hash) (*
 		return nil, nil
 	}
 	if err != nil {
-		return nil, requestError(ctx, "чтение квитанции "+hash.Hex())
+		return nil, casino.ReadError(ctx, "чтение квитанции "+hash.Hex(), err)
 	}
 	if receipt == nil || receipt.TxHash != hash || receipt.BlockNumber == nil ||
 		receipt.BlockNumber.Sign() < 0 || receipt.BlockHash == (common.Hash{}) {

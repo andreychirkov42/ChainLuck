@@ -5,6 +5,8 @@ import (
 	"errors"
 	"math/big"
 
+	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
+
 	"github.com/ethereum/go-ethereum/common"
 )
 
@@ -21,21 +23,21 @@ type networkState struct {
 func (opener Opener) network(ctx context.Context) (networkState, error) {
 	chainID, err := opener.client.ChainID(ctx)
 	if err != nil {
-		return networkState{}, requestError(ctx, "получение номера сети")
+		return networkState{}, casino.ReadError(ctx, "получение номера сети", err)
 	}
 	if chainID == nil || chainID.Cmp(big.NewInt(localChainID)) != 0 {
 		return networkState{}, errors.New("операции крупье разрешены только в локальной сети 31337")
 	}
 	genesis, err := opener.client.HeaderByNumber(ctx, big.NewInt(0))
 	if err != nil {
-		return networkState{}, requestError(ctx, "чтение первого блока")
+		return networkState{}, casino.ReadError(ctx, "чтение первого блока", err)
 	}
 	if genesis == nil || genesis.Number == nil || genesis.Number.Sign() != 0 {
 		return networkState{}, errors.New("узел вернул неверный первый блок")
 	}
 	head, err := opener.client.HeaderByNumber(ctx, nil)
 	if err != nil {
-		return networkState{}, requestError(ctx, "чтение последнего блока")
+		return networkState{}, casino.ReadError(ctx, "чтение последнего блока", err)
 	}
 	if head == nil || head.Number == nil || head.Number.Sign() < 0 {
 		return networkState{}, errors.New("узел вернул неверный номер блока")

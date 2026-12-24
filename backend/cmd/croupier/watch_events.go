@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
+	"github.com/andreychirkov42/ChainLuck/backend/internal/rounds"
 )
 
 const eventPollInterval = 2 * time.Second
@@ -23,11 +24,12 @@ func watchEvents(ctx context.Context, attempt func(context.Context) error, inter
 		if ctx.Err() != nil {
 			return nil
 		}
-		if err != nil && !errors.Is(err, casino.ErrEventRequest) && !errors.Is(err, context.DeadlineExceeded) {
+		if err != nil && !errors.Is(err, casino.ErrEventRequest) && !errors.Is(err, casino.ErrReadRequest) &&
+			!errors.Is(err, rounds.ErrQueueChanged) && !errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
 		if err != nil {
-			slog.Warn("не удалось прочитать блоки, запрос будет повторён", "err", err)
+			slog.Warn("проход не завершён, запрос будет повторён", "err", err)
 		}
 		timer := time.NewTimer(interval)
 		select {

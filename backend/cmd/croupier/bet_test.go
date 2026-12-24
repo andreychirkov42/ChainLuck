@@ -47,6 +47,7 @@ func betCommandNode(t *testing.T) string {
 				data = append(data, make([]byte, 32)...)
 				data = append(data, common.LeftPadBytes(big.NewInt(1800000300).Bytes(), 32)...)
 				data = append(data, common.LeftPadBytes([]byte{1}, 32)...)
+				data = append(data, make([]byte, 64)...)
 				result = "0x" + common.Bytes2Hex(data)
 			}
 		default:

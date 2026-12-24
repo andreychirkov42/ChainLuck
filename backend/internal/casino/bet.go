@@ -23,6 +23,8 @@ type BetState struct {
 	PlayerSeed [32]byte
 	Deadline   *big.Int
 	Status     uint8
+	Game       uint8
+	Choice     uint8
 }
 
 func (casino Casino) Bet(ctx context.Context, roundID, block *big.Int) (BetState, error) {
@@ -58,12 +60,12 @@ func validateBet(bet BetState) error {
 		return errors.New("контракт вернул неверное состояние ставки")
 	}
 	if bet.Status == BetNone {
-		if bet.Player != (common.Address{}) || bet.Amount.Sign() != 0 || bet.Deadline.Sign() != 0 || bet.PlayerSeed != ([32]byte{}) {
+		if bet.Player != (common.Address{}) || bet.Amount.Sign() != 0 || bet.Deadline.Sign() != 0 || bet.PlayerSeed != ([32]byte{}) || bet.Game != 0 || bet.Choice != 0 {
 			return errors.New("у отсутствующей ставки заполнены поля")
 		}
 		return nil
 	}
-	if bet.Player == (common.Address{}) || bet.Amount.Sign() <= 0 || bet.Deadline.Sign() <= 0 {
+	if bet.Player == (common.Address{}) || bet.Amount.Sign() <= 0 || bet.Deadline.Sign() <= 0 || !ValidGameChoice(bet.Game, bet.Choice) {
 		return errors.New("у ставки отсутствуют игрок, сумма или срок")
 	}
 	return nil

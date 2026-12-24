@@ -40,6 +40,11 @@ type Event struct {
 	BlockHash   common.Hash
 	TxHash      common.Hash
 	LogIndex    uint
+	Game        uint8
+	Choice      uint8
+	Result      uint8
+	Secret      common.Hash
+	Payout      *big.Int
 }
 
 func NewEventReader(client LogFilterer, address common.Address) (EventReader, error) {
@@ -60,7 +65,7 @@ func (reader EventReader) Read(ctx context.Context, from, to uint64) ([]Event, e
 	query := ethereum.FilterQuery{
 		FromBlock: new(big.Int).SetUint64(from), ToBlock: new(big.Int).SetUint64(to),
 		Addresses: []common.Address{reader.address},
-		Topics:    [][]common.Hash{{reader.abi.Events["RoundOpened"].ID, reader.abi.Events["BetPlaced"].ID}},
+		Topics:    [][]common.Hash{reader.eventTopics()},
 	}
 	logs, err := reader.client.FilterLogs(ctx, query)
 	if err != nil {
@@ -95,67 +100,4 @@ func (reader EventReader) Read(ctx context.Context, from, to uint64) ([]Event, e
 		}
 	}
 	return events, nil
-}
-
-func (reader EventReader) decode(log types.Log) (Event, error) {
-	if log.Address != reader.address || log.Removed || log.BlockHash == (common.Hash{}) || log.TxHash == (common.Hash{}) {
-		return Event{}, errors.New("неверный адрес или состояние записи события")
-	}
-	if len(log.Topics) < 2 {
-		return Event{}, errors.New("в событии отсутствует номер раунда")
-	}
-	roundID := new(big.Int).SetBytes(log.Topics[1][:])
-	if roundID.Sign() == 0 {
-		return Event{}, errors.New("нулевой номер раунда")
-	}
-	event := Event{RoundID: roundID, BlockNumber: log.BlockNumber, BlockHash: log.BlockHash,
-		TxHash: log.TxHash, LogIndex: log.Index}
-	switch log.Topics[0] {
-	case reader.abi.Events["RoundOpened"].ID:
-		return reader.decodeRound(event, log)
-	case reader.abi.Events["BetPlaced"].ID:
-		return reader.decodeBet(event, log)
-	default:
-		return Event{}, errors.New("неизвестное событие казино")
-	}
-}
-
-func (reader EventReader) decodeRound(event Event, log types.Log) (Event, error) {
-	if len(log.Topics) != 2 || len(log.Data) != abiWordSize {
-		return Event{}, errors.New("неверный размер RoundOpened")
-	}
-	var data struct{ Commitment [32]byte }
-	if err := reader.abi.UnpackIntoInterface(&data, "RoundOpened", log.Data); err != nil {
-		return Event{}, errors.New("неверные данные RoundOpened")
-	}
-	if data.Commitment == ([32]byte{}) {
-		return Event{}, errors.New("пустой хеш в RoundOpened")
-	}
-	event.Name, event.Commitment = "RoundOpened", data.Commitment
-	return event, nil
-}
-
-func (reader EventReader) decodeBet(event Event, log types.Log) (Event, error) {
-	const betDataWords = 3
-	if len(log.Topics) != 3 || len(log.Data) != betDataWords*abiWordSize {
-		return Event{}, errors.New("неверный размер BetPlaced")
-	}
-	playerWord := new(big.Int).SetBytes(log.Topics[2][:])
-	if playerWord.Sign() == 0 || playerWord.BitLen() > common.AddressLength*8 {
-		return Event{}, errors.New("неверный адрес игрока в BetPlaced")
-	}
-	var data struct {
-		Amount     *big.Int
-		PlayerSeed [32]byte
-		Deadline   *big.Int
-	}
-	if err := reader.abi.UnpackIntoInterface(&data, "BetPlaced", log.Data); err != nil {
-		return Event{}, errors.New("неверные данные BetPlaced")
-	}
-	if data.Amount.Sign() <= 0 || data.Deadline.Sign() <= 0 {
-		return Event{}, errors.New("нулевая сумма или срок в BetPlaced")
-	}
-	event.Name, event.Player = "BetPlaced", common.BigToAddress(playerWord)
-	event.Amount, event.PlayerSeed, event.Deadline = data.Amount, data.PlayerSeed, data.Deadline
-	return event, nil
 }

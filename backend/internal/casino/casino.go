@@ -12,76 +12,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-const contractABI = `[
-	{
-		"type": "function",
-		"name": "reveal",
-		"stateMutability": "nonpayable",
-		"inputs": [{"name": "roundId", "type": "uint256"}, {"name": "secret", "type": "bytes32"}],
-		"outputs": []
-	},
-	{
-		"type": "function",
-		"name": "commitments",
-		"stateMutability": "view",
-		"inputs": [{"name": "roundId", "type": "uint256"}],
-		"outputs": [{"type": "bytes32"}]
-	},
-	{
-		"type": "function",
-		"name": "bets",
-		"stateMutability": "view",
-		"inputs": [{"name": "roundId", "type": "uint256"}],
-		"outputs": [
-			{"name": "player", "type": "address"},
-			{"name": "amount", "type": "uint256"},
-			{"name": "playerSeed", "type": "bytes32"},
-			{"name": "deadline", "type": "uint256"},
-			{"name": "status", "type": "uint8"}
-		]
-	},
-	{
-		"type": "function",
-		"name": "croupier",
-		"stateMutability": "view",
-		"inputs": [],
-		"outputs": [{"type": "address"}]
-	},
-	{
-		"type": "function",
-		"name": "roundCount",
-		"stateMutability": "view",
-		"inputs": [],
-		"outputs": [{"type": "uint256"}]
-	},
-	{
-		"type": "function",
-		"name": "openRound",
-		"stateMutability": "nonpayable",
-		"inputs": [{"name": "_commitment", "type": "bytes32"}],
-		"outputs": [{"type": "uint256"}]
-	},
-	{
-		"type": "event",
-		"name": "RoundOpened",
-		"inputs": [
-			{"name": "roundId", "type": "uint256", "indexed": true},
-			{"name": "commitment", "type": "bytes32", "indexed": false}
-		]
-	},
-	{
-		"type": "event",
-		"name": "BetPlaced",
-		"inputs": [
-			{"name": "roundId", "type": "uint256", "indexed": true},
-			{"name": "player", "type": "address", "indexed": true},
-			{"name": "amount", "type": "uint256", "indexed": false},
-			{"name": "playerSeed", "type": "bytes32", "indexed": false},
-			{"name": "deadline", "type": "uint256", "indexed": false}
-		]
-	}
-]`
-
 const abiWordSize = 32
 
 type Caller interface {
@@ -141,10 +71,7 @@ func (casino Casino) call(ctx context.Context, method string, block *big.Int, ar
 	}
 	result, err := casino.client.CallContract(ctx, ethereum.CallMsg{To: &casino.address, Data: data}, block)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		return nil, fmt.Errorf("%s: ошибка запроса к узлу", method)
+		return nil, ReadError(ctx, method, err)
 	}
 	outputCount := len(casino.abi.Methods[method].Outputs)
 	if len(result) != abiWordSize*outputCount {

@@ -13,20 +13,20 @@ import (
 
 func TestRevealRejectsUnconfirmedOrInactiveRound(t *testing.T) {
 	cases := map[string]func(*revealNode){
-		"none":        func(n *revealNode) { n.status = 0 },
-		"settled":     func(n *revealNode) { n.status = 2 },
-		"refunded":    func(n *revealNode) { n.status = 3 },
-		"deadline":    func(n *revealNode) { n.deadline = 1 },
-		"network":     func(n *revealNode) { n.chain = 1 },
-		"owner":       func(n *revealNode) { n.owner = common.Address{4} },
-		"genesis":     func(n *revealNode) { n.genesisTime++ },
-		"missing":     func(n *revealNode) { n.opening = nil },
-		"failed":      func(n *revealNode) { n.opening.Status = 0 },
-		"removed":     func(n *revealNode) { n.opening.Logs[0].Removed = true },
-		"log address": func(n *revealNode) { n.opening.Logs[0].Address = common.Address{2} },
-		"log round":   func(n *revealNode) { n.opening.Logs[0].Topics[1] = common.Hash{2} },
-		"log hash":    func(n *revealNode) { n.opening.Logs[0].Data = []byte{2} },
-		"log tx":      func(n *revealNode) { n.opening.Logs[0].TxHash = common.Hash{2} },
+		"none":             func(n *revealNode) { n.status = 0 },
+		"settled":          func(n *revealNode) { n.status = 2 },
+		"refunded":         func(n *revealNode) { n.status = 3 },
+		"invalid deadline": func(n *revealNode) { n.deadline = 0 },
+		"network":          func(n *revealNode) { n.chain = 1 },
+		"owner":            func(n *revealNode) { n.owner = common.Address{4} },
+		"genesis":          func(n *revealNode) { n.genesisTime++ },
+		"missing":          func(n *revealNode) { n.opening = nil },
+		"failed":           func(n *revealNode) { n.opening.Status = 0 },
+		"removed":          func(n *revealNode) { n.opening.Logs[0].Removed = true },
+		"log address":      func(n *revealNode) { n.opening.Logs[0].Address = common.Address{2} },
+		"log round":        func(n *revealNode) { n.opening.Logs[0].Topics[1] = common.Hash{2} },
+		"log hash":         func(n *revealNode) { n.opening.Logs[0].Data = []byte{2} },
+		"log tx":           func(n *revealNode) { n.opening.Logs[0].TxHash = common.Hash{2} },
 		"block": func(n *revealNode) {
 			n.opening.Logs[0].BlockHash = common.Hash{9}
 			n.opening.BlockHash = common.Hash{9}
@@ -71,16 +71,16 @@ func TestRevealChecksWithoutBroadcastAndHonorsCancellation(t *testing.T) {
 	}
 }
 
-func TestRevealStopsAfterDeadlineOrFailedReceipt(t *testing.T) {
+func TestRevealStopsOnInvalidDeadlineOrFailedReceipt(t *testing.T) {
 	_, n, o := setupReveal(t)
 	id := big.NewInt(1)
 	hash, err := o.Reveal(t.Context(), id, testRevealGas)
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.deadline = 1
+	n.deadline = 0
 	if _, err := o.Reveal(t.Context(), id, testRevealGas); err == nil || len(n.sends) != 1 {
-		t.Fatal("sent again after deadline")
+		t.Fatal("sent again with invalid deadline")
 	}
 	n.deadline = 301
 	n.receipt = &types.Receipt{TxHash: hash, BlockNumber: big.NewInt(1), BlockHash: n.opening.BlockHash, Status: 0}

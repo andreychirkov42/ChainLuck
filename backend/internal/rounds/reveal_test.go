@@ -56,7 +56,7 @@ func (n *revealNode) CallContract(ctx context.Context, m ethereum.CallMsg, block
 	if bytes.Equal(m.Data[:4], crypto.Keccak256([]byte("commitments(uint256)"))[:4]) {
 		return n.commitment.Bytes(), nil
 	}
-	fields := []int64{1, 100, 0, n.deadline, int64(n.status)}
+	fields := []int64{1, 100, 0, n.deadline, int64(n.status), 0, 0}
 	if n.status == 0 {
 		clear(fields)
 	}

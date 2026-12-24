@@ -142,10 +142,11 @@ func eventsRPCResult(t *testing.T, params []json.RawMessage) []types.Log {
 func betRPCLog() types.Log {
 	data := append(common.LeftPadBytes(big.NewInt(100).Bytes(), 32), common.HexToHash("0xd1").Bytes()...)
 	data = append(data, common.LeftPadBytes(big.NewInt(1800000300).Bytes(), 32)...)
+	data = append(data, make([]byte, 64)...)
 	return types.Log{
 		Address: common.HexToAddress("0x1111111111111111111111111111111111111111"), BlockNumber: 3,
 		BlockHash: common.HexToHash("0xa2"), TxHash: common.HexToHash("0xb2"),
-		Topics: []common.Hash{crypto.Keccak256Hash([]byte("BetPlaced(uint256,address,uint256,bytes32,uint256)")),
+		Topics: []common.Hash{crypto.Keccak256Hash([]byte("BetPlaced(uint256,address,uint256,bytes32,uint256,uint8,uint8)")),
 			common.BigToHash(big.NewInt(7)), common.HexToHash("0x5678")},
 		Data: data,
 	}

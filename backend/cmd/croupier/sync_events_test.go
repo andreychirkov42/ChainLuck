@@ -50,8 +50,10 @@ func TestSyncEventsCommandStoresBlockZeroWithoutKey(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("RPC_URL", server.URL)
-	if err := runCommand([]string{"sync-events"}); err != nil {
-		t.Fatal(err)
+	for _, command := range []string{"sync-events", "pending-bets"} {
+		if err := runCommand([]string{command}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	store := scanStore(t, path)
 	cursor, err := store.EventCursor(t.Context())

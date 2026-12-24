@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
 )
@@ -19,14 +20,30 @@ func (store *Store) Events(ctx context.Context, from, to uint64) ([]casino.Event
 	if err != nil {
 		return nil, fmt.Errorf("чтение сохранённых событий: %w", err)
 	}
-	events, readErr := readStoredEvents(rows)
+	return collectEvents(rows, nil)
+}
+
+func (store *Store) BetCandidates(ctx context.Context, through, timestamp uint64) ([]casino.Event, error) {
+	rows, err := store.db.QueryContext(ctx, `SELECT block_number, log_index, payload FROM casino_events
+		WHERE block_number <= ? ORDER BY block_number, log_index`, through)
+	if err != nil {
+		return nil, fmt.Errorf("чтение ставок: %w", err)
+	}
+	cutoff := new(big.Int).SetUint64(timestamp)
+	return collectEvents(rows, func(event casino.Event) bool {
+		return event.Name == "BetPlaced" && event.Deadline.Cmp(cutoff) >= 0
+	})
+}
+
+func collectEvents(rows *sql.Rows, keep func(casino.Event) bool) ([]casino.Event, error) {
+	events, readErr := readStoredEvents(rows, keep)
 	if closeErr := rows.Close(); closeErr != nil {
 		return nil, errors.Join(readErr, fmt.Errorf("закрытие списка событий: %w", closeErr))
 	}
 	return events, readErr
 }
 
-func readStoredEvents(rows *sql.Rows) ([]casino.Event, error) {
+func readStoredEvents(rows *sql.Rows, keep func(casino.Event) bool) ([]casino.Event, error) {
 	events := make([]casino.Event, 0)
 	for rows.Next() {
 		var block, index int64
@@ -44,7 +61,9 @@ func readStoredEvents(rows *sql.Rows) ([]casino.Event, error) {
 		if err := validateStoredEvent(event); err != nil {
 			return nil, err
 		}
-		events = append(events, event)
+		if keep == nil || keep(event) {
+			events = append(events, event)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("обход сохранённых событий: %w", err)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 )
 
@@ -74,13 +75,27 @@ func parseBlockNumber(value string) (uint64, error) {
 }
 
 func logEvent(event casino.Event) {
-	fields := []any{"round", event.RoundID.String(), "block", event.BlockNumber,
-		"blockHash", event.BlockHash.Hex(), "tx", event.TxHash.Hex(), "logIndex", event.LogIndex}
+	fields := []any{"block", event.BlockNumber, "blockHash", event.BlockHash.Hex(), "tx", event.TxHash.Hex(), "logIndex", event.LogIndex}
+	if event.RoundID != nil {
+		fields = append(fields, "round", event.RoundID.String())
+	}
 	if event.Name == "RoundOpened" {
 		fields = append(fields, "commitment", event.Commitment.Hex())
-	} else {
-		fields = append(fields, "player", event.Player.Hex(), "amountWei", event.Amount.String(),
-			"playerSeed", event.PlayerSeed.Hex(), "deadline", event.Deadline.String())
+	}
+	if event.Player != (common.Address{}) {
+		fields = append(fields, "player", event.Player.Hex())
+	}
+	if event.Amount != nil {
+		fields = append(fields, "amountWei", event.Amount.String())
+	}
+	if event.Payout != nil {
+		fields = append(fields, "payoutWei", event.Payout.String())
+	}
+	if event.Name == "BetPlaced" {
+		fields = append(fields, "playerSeed", event.PlayerSeed.Hex(), "deadline", event.Deadline.String(), "game", event.Game, "choice", event.Choice)
+	}
+	if event.Name == "RoundSettled" {
+		fields = append(fields, "game", event.Game, "result", event.Result)
 	}
 	slog.Info(event.Name, fields...)
 }

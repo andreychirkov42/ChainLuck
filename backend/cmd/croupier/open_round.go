@@ -20,7 +20,11 @@ func runOpenRound(value string) error {
 		return err
 	}
 	return withCroupier(func(ctx context.Context, client *ethclient.Client, store *storage.Store, cfg config.OpenRound) error {
-		return openRound(ctx, client, store, cfg, commitment)
+		guard, err := storage.AcquireWorker(ctx, cfg.DBPath)
+		if err != nil {
+			return err
+		}
+		return errors.Join(openRound(ctx, client, store, cfg, commitment), guard.Close())
 	})
 }
 
@@ -39,6 +43,16 @@ func runCheckReveal(value string) error {
 		}
 		slog.Info("проверены открытие раунда, ставка и секрет", "round", round.String())
 		return nil
+	})
+}
+
+func runCheckQueue() error {
+	return withCroupier(func(ctx context.Context, client *ethclient.Client, store *storage.Store, cfg config.OpenRound) error {
+		opener, err := rounds.New(client, store, cfg.Address, cfg.Key)
+		if err != nil {
+			return err
+		}
+		return checkQueue(ctx, opener)
 	})
 }
 

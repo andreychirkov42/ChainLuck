@@ -34,10 +34,11 @@ func betLog() types.Log {
 	amount := new(big.Int).Lsh(big.NewInt(1), 200)
 	data := append(amount.FillBytes(make([]byte, 32)), common.HexToHash("0xd1").Bytes()...)
 	data = append(data, common.LeftPadBytes(big.NewInt(1800000300).Bytes(), 32)...)
+	data = append(data, make([]byte, 64)...)
 	return types.Log{
 		Address: common.HexToAddress("0x1234"), BlockNumber: 9,
 		BlockHash: common.HexToHash("0xa2"), TxHash: common.HexToHash("0xb2"), Index: 0,
-		Topics: []common.Hash{crypto.Keccak256Hash([]byte("BetPlaced(uint256,address,uint256,bytes32,uint256)")),
+		Topics: []common.Hash{crypto.Keccak256Hash([]byte("BetPlaced(uint256,address,uint256,bytes32,uint256,uint8,uint8)")),
 			common.BigToHash(big.NewInt(7)), common.HexToHash("0x5678")},
 		Data: data,
 	}
@@ -52,7 +53,11 @@ func TestReadEventsFiltersAddressRangeAndEventNames(t *testing.T) {
 		if !reflect.DeepEqual(query.Addresses, []common.Address{opened.Address}) || query.BlockHash != nil {
 			t.Fatalf("unexpected address filter: %+v", query)
 		}
-		if !reflect.DeepEqual(query.Topics, [][]common.Hash{{opened.Topics[0], bet.Topics[0]}}) {
+		expected := []common.Hash{opened.Topics[0], bet.Topics[0]}
+		for _, signature := range []string{"RoundSettled(uint256,address,bytes32,uint256,uint8,uint8)", "BetRefunded(uint256,address,uint256)", "Deposited(address,uint256)", "Withdrawn(address,uint256)", "Funded(address,uint256)"} {
+			expected = append(expected, crypto.Keccak256Hash([]byte(signature)))
+		}
+		if !reflect.DeepEqual(query.Topics, [][]common.Hash{expected}) {
 			t.Fatalf("unexpected event filter: %v", query.Topics)
 		}
 		return []types.Log{bet, opened}, nil

@@ -62,6 +62,19 @@ func TestRunCommandRejectsIncorrectOpenRoundArgumentsWithoutEcho(t *testing.T) {
 	}
 }
 
+func TestCheckQueueValidatesKeyBeforeNetwork(t *testing.T) {
+	t.Setenv("RPC_URL", "http://127.0.0.1:1")
+	t.Setenv("DB_PATH", "queue.db")
+	t.Setenv("CASINO_ADDRESS", "0x1111111111111111111111111111111111111111")
+	t.Setenv("CROUPIER_PRIVATE_KEY", "private-value")
+	for _, command := range []string{"check-queue", "watch-queue"} {
+		err := runCommand([]string{command})
+		if err == nil || !strings.Contains(err.Error(), "CROUPIER_PRIVATE_KEY") || strings.Contains(err.Error(), "private-value") {
+			t.Fatalf("error=%v", err)
+		}
+	}
+}
+
 func TestRunOpenRoundHidesRPCResponseAndURL(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "secrets.db")
 	secret := secrets.Secret{1}
