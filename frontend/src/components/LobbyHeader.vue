@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import BrandLogo from './BrandLogo.vue'
 import LobbyNav from './LobbyNav.vue'
 import WalletConnect from './WalletConnect.vue'
 import { balanceText } from '../demo'
+
+const contractBalance = ref<string>()
 </script>
 
 <template>
@@ -10,7 +13,7 @@ import { balanceText } from '../demo'
     <div class="top-bar">
       <BrandLogo />
       <LobbyNav />
-      <span class="balance">
+      <span class="balance" role="status">
         <svg
           viewBox="0 0 32 32"
           width="28"
@@ -23,9 +26,9 @@ import { balanceText } from '../demo'
           <circle cx="16" cy="16" r="11" pathLength="16" stroke-dasharray="1 1" stroke-width="5" />
           <circle cx="16" cy="16" r="8" />
           <path d="M16 11l4 5-4 5-4-5Z" fill="currentColor" /></svg
-        >{{ balanceText }}</span
+        >{{ contractBalance ?? 'Локально: ' + balanceText }}</span
       >
-      <WalletConnect />
+      <WalletConnect @chips="contractBalance = $event" />
     </div>
     <h1>Игровой зал</h1>
   </header>
@@ -47,6 +50,8 @@ h1 {
   border-bottom: 1px solid var(--color-divider);
 }
 .balance {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
