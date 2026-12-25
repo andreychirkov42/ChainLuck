@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getAddress, type Eip1193Provider } from 'ethers'
+import { formatEther, getAddress, type Eip1193Provider } from 'ethers'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 type Provider = Eip1193Provider & {
@@ -11,6 +11,33 @@ const localChain = 31337n
 const chainId = '0x' + localChain.toString(16)
 const account = ref('')
 const chain = ref<bigint>()
+const walletBalance = ref('')
+let balanceTimer: number | undefined
+let balanceRevision = 0
+
+function stopBalance() {
+  balanceRevision++
+  window.clearTimeout(balanceTimer)
+  walletBalance.value = ''
+}
+
+async function updateBalance(provider: Provider, address: string, version: number) {
+  try {
+    const value = await provider.request({
+      method: 'eth_getBalance',
+      params: [address, 'latest'],
+    })
+    if (version !== balanceRevision) return
+    const [whole, fraction] = formatEther(parseQuantity(value)).split('.')
+    const digits = fraction?.replace(/0+$/, '')
+    walletBalance.value = digits ? `${whole},${digits} ETH` : `${whole} ETH`
+  } catch {
+    if (version !== balanceRevision) return
+    walletBalance.value = 'Баланс недоступен'
+  }
+  balanceTimer = window.setTimeout(() => updateBalance(provider, address, version), 10000)
+}
+
 type WalletAction = 'connect' | 'switch'
 const pending = ref<WalletAction>()
 const error = ref('')
@@ -31,6 +58,7 @@ function disconnect() {
 }
 
 function reset() {
+  stopBalance()
   revision++
   account.value = ''
   chain.value = undefined
@@ -46,13 +74,14 @@ function accountsChanged(accounts: unknown) {
   void refresh()
 }
 
-function parseChainId(id: unknown) {
+function parseQuantity(id: unknown) {
   if (typeof id !== 'string' || !/^0x[0-9a-f]+$/i.test(id)) throw new Error()
   return BigInt(id)
 }
 
 async function refresh() {
   if (!wallet) return
+  stopBalance()
   const current = ++revision
   try {
     const [accounts, id] = await Promise.all([
@@ -64,8 +93,12 @@ async function refresh() {
       throw new Error()
     }
     account.value = accounts.length ? getAddress(accounts[0]) : ''
-    chain.value = parseChainId(id)
+    chain.value = parseQuantity(id)
     error.value = ''
+    if (account.value && chain.value === localChain) {
+      walletBalance.value = 'Запрашиваем баланс…'
+      void updateBalance(wallet, account.value, balanceRevision)
+    }
   } catch {
     if (current !== revision) return
     reset()
@@ -96,7 +129,7 @@ async function switchNetwork(provider: Provider, current: number) {
     })
     if (current !== attempt) return
     const id = await provider.request({ method: 'eth_chainId' })
-    if (current === attempt && parseChainId(id) !== localChain) await provider.request(request)
+    if (current === attempt && parseQuantity(id) !== localChain) await provider.request(request)
   }
 }
 
@@ -158,6 +191,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopBalance()
   attempt++
   revision++
   window.removeEventListener('eip6963:announceProvider', discover)
@@ -185,6 +219,7 @@ onUnmounted(() => {
     >
       {{ pending ? 'Подтверди в MetaMask…' : 'Сменить сеть' }}
     </button>
+    <span v-if="walletBalance" class="wallet-balance" role="status">{{ walletBalance }}</span>
     <small role="status">{{ error || (account ? network : '') }}</small>
   </div>
 </template>
@@ -196,6 +231,11 @@ onUnmounted(() => {
   max-width: 100%;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.wallet-balance {
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 button {
   background: var(--color-gold);
