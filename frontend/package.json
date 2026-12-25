@@ -13,6 +13,7 @@
     "format:check": "prettier --check src vite.config.ts eslint.config.js env.d.ts index.html package.json tsconfig*.json .prettierrc.json"
   },
   "dependencies": {
+    "ethers": "^6.18.0",
     "vue": "^3.5.47"
   },
   "devDependencies": {
