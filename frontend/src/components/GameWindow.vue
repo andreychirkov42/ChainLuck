@@ -110,7 +110,7 @@ onMounted(() => table.value?.showModal())
       <form method="dialog"><button aria-label="Закрыть стол">×</button></form>
       <div class="controls">
         <div class="balance">
-          Баланс <strong>{{ animating ? '…' : balanceText }}</strong>
+          Локальный баланс <strong>{{ animating ? '…' : balanceText }}</strong>
         </div>
         <p>{{ game.rules }}</p>
         <fieldset :disabled="animating || !balance" @change="message = ''">

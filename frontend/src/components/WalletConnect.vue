@@ -1,41 +1,88 @@
 <script setup lang="ts">
-import { formatEther, getAddress, type Eip1193Provider } from 'ethers'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Interface, formatEther, getAddress, type Eip1193Provider } from 'ethers'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 type Provider = Eip1193Provider & {
   on(event: string, handler: (value: unknown) => void): void
   removeListener(event: string, handler: (value: unknown) => void): void
 }
 
+const emit = defineEmits<{ chips: [value: string | undefined] }>()
+const casinoAddress = import.meta.env.VITE_CASINO_ADDRESS
+const casino = new Interface(['function chips(address) view returns (uint256)'])
+const chipBalance = ref('')
 const localChain = 31337n
 const chainId = '0x' + localChain.toString(16)
 const account = ref('')
 const chain = ref<bigint>()
 const walletBalance = ref('')
-let balanceTimer: number | undefined
+const exactBalance = ref<string>()
+
+watch([account, chain, chipBalance], () => {
+  emit(
+    'chips',
+    !account.value
+      ? undefined
+      : chain.value === localChain
+        ? chipBalance.value
+        : 'Нужна сеть 31337',
+  )
+})
+
+let etherTimer: number | undefined
+let chipTimer: number | undefined
 let balanceRevision = 0
 
 function stopBalance() {
   balanceRevision++
-  window.clearTimeout(balanceTimer)
+  window.clearTimeout(etherTimer)
+  window.clearTimeout(chipTimer)
+  exactBalance.value = undefined
   walletBalance.value = ''
+  chipBalance.value = 'Проверяем фишки…'
 }
 
-async function updateBalance(provider: Provider, address: string, version: number) {
+async function readChips(provider: Provider, address: string, version: number) {
+  try {
+    const data = casino.encodeFunctionData('chips', [address])
+    const result = await provider.request({
+      method: 'eth_call',
+      params: [{ to: getAddress(casinoAddress), data }, 'latest'],
+    })
+    if (version !== balanceRevision) return
+    if (typeof result !== 'string' || !/^0x[0-9a-f]{64}$/i.test(result)) throw new Error()
+    const [chips] = casino.decodeFunctionResult('chips', result)
+    chipBalance.value = 'Фишки в контракте: ' + chips.toLocaleString('ru-RU')
+  } catch {
+    if (version === balanceRevision) chipBalance.value = 'Фишки недоступны'
+  }
+  if (version === balanceRevision) {
+    chipTimer = window.setTimeout(() => readChips(provider, address, version), 10000)
+  }
+}
+
+function etherText(wei: bigint) {
+  return formatEther(wei).replace(/\.0$/, '').replace('.', ',') + ' ETH'
+}
+
+async function readEther(provider: Provider, address: string, version: number) {
   try {
     const value = await provider.request({
       method: 'eth_getBalance',
       params: [address, 'latest'],
     })
     if (version !== balanceRevision) return
-    const [whole, fraction] = formatEther(parseQuantity(value)).split('.')
-    const digits = fraction?.replace(/0+$/, '')
-    walletBalance.value = digits ? `${whole},${digits} ETH` : `${whole} ETH`
+    const wei = parseQuantity(value)
+    const step = 10n ** 14n
+    const rounded = ((wei + step / 2n) / step) * step
+    exactBalance.value = etherText(wei)
+    walletBalance.value = wei > 0n && rounded === 0n ? '< 0,0001 ETH' : etherText(rounded)
   } catch {
     if (version !== balanceRevision) return
+    exactBalance.value = undefined
     walletBalance.value = 'Баланс недоступен'
   }
-  balanceTimer = window.setTimeout(() => updateBalance(provider, address, version), 10000)
+  etherTimer = window.setTimeout(() => readEther(provider, address, version), 10000)
 }
 
 type WalletAction = 'connect' | 'switch'
@@ -97,7 +144,8 @@ async function refresh() {
     error.value = ''
     if (account.value && chain.value === localChain) {
       walletBalance.value = 'Запрашиваем баланс…'
-      void updateBalance(wallet, account.value, balanceRevision)
+      void readEther(wallet, account.value, balanceRevision)
+      void readChips(wallet, account.value, balanceRevision)
     }
   } catch {
     if (current !== revision) return
@@ -219,7 +267,9 @@ onUnmounted(() => {
     >
       {{ pending ? 'Подтверди в MetaMask…' : 'Сменить сеть' }}
     </button>
-    <span v-if="walletBalance" class="wallet-balance" role="status">{{ walletBalance }}</span>
+    <span v-if="walletBalance" class="wallet-balance" :title="exactBalance" role="status">{{
+      walletBalance
+    }}</span>
     <small role="status">{{ error || (account ? network : '') }}</small>
   </div>
 </template>
