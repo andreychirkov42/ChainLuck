@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BrandLogo from './BrandLogo.vue'
 import LobbyNav from './LobbyNav.vue'
+import WalletConnect from './WalletConnect.vue'
 import { balanceText } from '../demo'
 </script>
 
@@ -24,6 +25,7 @@ import { balanceText } from '../demo'
           <path d="M16 11l4 5-4 5-4-5Z" fill="currentColor" /></svg
         >{{ balanceText }}</span
       >
+      <WalletConnect />
     </div>
     <h1>Игровой зал</h1>
   </header>
