@@ -21,7 +21,8 @@ contract ChainLuck {
     }
 
     uint public constant REVEAL_WINDOW = 5 minutes;
-    uint public constant CHIP_VALUE = 0.001 ether;
+    uint public constant CHIP_VALUE = GameLogic.CHIP_VALUE;
+    uint public constant MIN_BET_CHIPS = 20;
     address public immutable croupier;
     uint public roundCount;
     uint public reserved;
@@ -48,6 +49,7 @@ contract ChainLuck {
     error RevealStillOpen();
     error TransferFailed();
     error InvalidChoice();
+    error BetTooSmall();
 
     event RoundOpened(uint indexed roundId, bytes32 commitment);
     event Funded(address indexed sender, uint amount);
@@ -112,6 +114,7 @@ contract ChainLuck {
         if (_roundId == 0 || _roundId > roundCount) revert UnknownRound();
         if (bets[_roundId].status != BetStatus.NONE) revert AlreadyBet();
         if (_chips == 0) revert ZeroValue();
+        if (_chips < MIN_BET_CHIPS) revert BetTooSmall();
         if (GameLogic.gameFor(_choice) != _game) revert InvalidChoice();
         if (_chips > chips(msg.sender)) revert InsufficientBalance();
 
