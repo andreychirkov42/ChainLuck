@@ -11,7 +11,7 @@ const durationMs = 1150
 const tossHeight = 103
 const coinRadius = 116
 let tails = false
-const animate = useAnimation()
+const { animate, loop, stop } = useAnimation()
 
 function draw(angle: number, height: number) {
   const ctx = canvas.value?.getContext('2d')
@@ -87,7 +87,36 @@ function draw(angle: number, height: number) {
   ctx.restore()
 }
 
+const turn = 2 * Math.PI
+let flight: { angle: number; height: number } | undefined
+function reset() {
+  stop()
+  flight = undefined
+  draw(tails ? Math.PI : 0, 0)
+}
+function wait() {
+  const start = tails ? Math.PI : 0
+  loop((seconds) => {
+    const height = 0.85 * Math.abs(Math.sin((seconds * Math.PI) / 0.85))
+    const angle = (start + seconds * turn * 2.5) % turn
+    flight = { angle, height }
+    draw(angle, height)
+  })
+}
 function flip(toTails: boolean) {
+  if (flight) {
+    const { angle, height } = flight
+    flight = undefined
+    tails = toTails
+    const target = toTails ? Math.PI : 0
+    const travel = turn + ((target - angle + turn) % turn)
+    return animate(780, (t) =>
+      draw(
+        angle + travel * (1 - (1 - t) ** 1.4),
+        height * (1 - t) + (1 - height) * 4 * t * (1 - t),
+      ),
+    )
+  }
   const start = tails ? Math.PI : 0
   const rotation = (tails === toTails ? 6 : 7) * Math.PI
   tails = toTails
@@ -95,7 +124,7 @@ function flip(toTails: boolean) {
 }
 
 onMounted(() => draw(0, 0))
-defineExpose({ flip })
+defineExpose({ flip, wait, reset })
 </script>
 
 <template>

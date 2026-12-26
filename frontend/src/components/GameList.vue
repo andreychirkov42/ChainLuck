@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { connected, connection } from '../useContractGame'
+import { ref, watch } from 'vue'
 import GameWindow from './GameWindow.vue'
 import coin from '../assets/coin.png'
 import dice from '../assets/dice.png'
@@ -40,6 +41,9 @@ const games = [
   },
 ] as const
 const selected = ref<(typeof games)[number]>()
+watch([connected, connection], () => {
+  selected.value = undefined
+})
 </script>
 <template>
   <section id="games" tabindex="-1" class="container" aria-label="Игры">

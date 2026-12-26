@@ -16,6 +16,7 @@ type Round = {
   choice: string
   stake: number
   result: string
+  id?: string
   change: number
 }
 
@@ -34,12 +35,12 @@ export function formatChips(amount: number) {
   return amount.toLocaleString('ru-RU') + ' ' + unit
 }
 
-export function stakeError(stake: number, factor: number) {
+export function stakeError(stake: number, factor: number, available = balance.value) {
   if (!Number.isSafeInteger(stake) || stake < 1) return 'Введи целое число от 1.'
-  if (stake > balance.value) return 'Ставка превышает баланс.'
+  if (stake > available) return 'Ставка превышает баланс.'
   if (
     !Number.isSafeInteger(stake * factor) ||
-    !Number.isSafeInteger(balance.value - stake + stake * factor)
+    !Number.isSafeInteger(available - stake + stake * factor)
   )
     return 'Слишком большая сумма для расчёта. Уменьши ставку.'
   return ''
@@ -51,21 +52,20 @@ export function multiplier(game: Game, choice: string) {
   return 2
 }
 
-function draw(game: Game) {
-  const random = Math.random()
+export function outcomeFor(game: Game, random: bigint) {
   if (game.id === 'coin') {
-    const outcome = game.options[random < 0.5 ? 0 : 1]
+    const outcome = game.options[random % 2n === 0n ? 0 : 1]
     return { outcome, result: outcome }
   }
   if (game.id === 'dice') {
-    const pair = Math.floor(random * 36)
+    const pair = Number(random % 36n)
     const first = (pair % 6) + 1
     const second = Math.floor(pair / 6) + 1
     const sum = first + second
     const outcome = game.options[sum < 7 ? 0 : sum > 7 ? 1 : 2]
     return { outcome, result: `${first} + ${second} = ${sum}`, dice: [first, second] as const }
   }
-  const number = Math.floor(random * 37)
+  const number = Number(random % 37n)
   if (number === 0) return { outcome: game.options[2], result: 'Ноль', sector: number }
   const outcome = game.options[redNumbers.includes(number) ? 0 : 1]
   return { outcome, result: number + ' · ' + outcome, sector: number }
@@ -74,13 +74,17 @@ function draw(game: Game) {
 export function play(game: Game, choice: string, stake: number) {
   const factor = multiplier(game, choice)
   if (!game.options.includes(choice) || stakeError(stake, factor)) return
-  const { outcome, result, dice, sector } = draw(game)
+  const possibilities = { coin: 2, dice: 36, roulette: 37 }
+  const { outcome, result, dice, sector } = outcomeFor(
+    game,
+    BigInt(Math.floor(Math.random() * possibilities[game.id])),
+  )
   const payout = choice === outcome ? stake * factor : 0
   const change = payout - stake
   balance.value += change
   const round = { game: game.name, choice, stake, result, change }
   rounds.value.unshift(round)
-  return { ...round, dice, sector }
+  return { ...round, dice, sector, id: String(rounds.value.length) }
 }
 
 export function restart() {

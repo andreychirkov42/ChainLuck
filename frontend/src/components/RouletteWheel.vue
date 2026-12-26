@@ -4,7 +4,7 @@ import { redNumbers } from '../demo'
 import { useAnimation } from '../useAnimation'
 
 const canvas = useTemplateRef<HTMLCanvasElement>('wheel')
-const animate = useAnimation()
+const { animate, loop, stop } = useAnimation()
 const order = [
   0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14,
   31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26,
@@ -107,24 +107,43 @@ function draw(angle: number, ballAngle: number, radius: number) {
   ctx.shadowColor = 'transparent'
 }
 
+let flight: { angle: number; ball: number; radius: number } | undefined
+function reset() {
+  stop()
+  flight = undefined
+  draw(position, 0, pocket)
+}
+function wait() {
+  loop((seconds) => {
+    const angle = (position + seconds * turn * 1.35) % turn
+    const ball = -(seconds * turn * 2.8) % turn
+    const radius = pocket + (track - pocket) * Math.min(1, seconds / 0.32)
+    flight = { angle, ball, radius }
+    draw(angle, ball, radius)
+  })
+}
 function spin(number: number) {
-  const start = position
+  const start = flight?.angle ?? position
+  const startRadius = flight?.radius ?? pocket
+  const ballTravel = flight ? 3 * turn + ((flight.ball + turn) % turn) : 4 * turn
+  const duration = flight ? 2200 : 3200
+  flight = undefined
   const target = -order.indexOf(number) * sector
-  const travel = 2 * turn + ((target - start + turn) % turn)
+  const travel = 2 * turn + ((target - start + 2 * turn) % turn)
   position = target
-  return animate(3200, (t) => {
+  return animate(duration, (t) => {
     const remaining = travel * (1 - t) ** 2
     const flight = Math.min(1, t / 0.86)
-    const ball = 4 * turn * (1 - flight) ** 2 - remaining * flight ** 8
+    const ball = ballTravel * (1 - flight) ** 2 - remaining * flight ** 8
     const rise = Math.min(1, t / 0.1)
     const drop = Math.max(0, (flight - 0.68) / 0.32)
-    const radius = pocket + (track - pocket) * rise * (1 - drop ** 2)
+    const radius = pocket + (startRadius - pocket + (track - startRadius) * rise) * (1 - drop ** 2)
     draw(start + travel - remaining, ball, radius)
   })
 }
 
 onMounted(() => draw(0, 0, pocket))
-defineExpose({ spin })
+defineExpose({ spin, wait, reset })
 </script>
 
 <template>
