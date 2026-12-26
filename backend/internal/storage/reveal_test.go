@@ -92,3 +92,45 @@ func TestConcurrentOpeningAndRevealShareOnlyOneNonce(t *testing.T) {
 		t.Fatalf("count=%d error=%v", count, err)
 	}
 }
+
+func TestRevealArchiveOnlyMovesTheExpectedTransaction(t *testing.T) {
+	ctx := t.Context()
+	store := openTestStore(t, filepath.Join(t.TempDir(), "recovery.db"))
+	secret := secrets.Generate()
+	hash, genesis, txHash := secret.Hash(), common.Hash{1}, common.Hash{2}
+	if err := store.SaveSecret(ctx, secret); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveOpenRoundTransaction(ctx, hash, 7, genesis, []byte{1}); err != nil {
+		t.Fatal(err)
+	}
+	original := RoundTransaction{Nonce: 8, Genesis: genesis, Raw: []byte{2}}
+	if _, err := store.SaveRevealTransaction(ctx, hash, original); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MarkRevealChecked(ctx, hash, txHash, genesis, []byte{3}); err == nil {
+		t.Fatal("confirmed wrong bytes")
+	}
+	if err := store.RetireReveal(ctx, hash, txHash, []byte{3}); err == nil {
+		t.Fatal("archived wrong bytes")
+	}
+	if err := store.RetireReveal(ctx, hash, txHash, original.Raw); err != nil {
+		t.Fatal(err)
+	}
+	var raw []byte
+	err := store.db.QueryRowContext(ctx, "SELECT raw_tx FROM retired_reveals WHERE tx_hash=?", txHash[:]).Scan(&raw)
+	if err != nil || !bytes.Equal(raw, original.Raw) {
+		t.Fatalf("archive=%x err=%v", raw, err)
+	}
+	next := RoundTransaction{Nonce: 8, Genesis: genesis, Raw: []byte{4}}
+	saved, err := store.SaveRevealTransaction(ctx, hash, next)
+	if err != nil || !bytes.Equal(saved.Raw, next.Raw) {
+		t.Fatalf("replacement=%x err=%v", saved.Raw, err)
+	}
+	if err := store.MarkRevealChecked(ctx, hash, common.Hash{4}, genesis, next.Raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RetireReveal(ctx, hash, common.Hash{4}, next.Raw); err == nil {
+		t.Fatal("archived confirmed transaction")
+	}
+}

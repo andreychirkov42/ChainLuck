@@ -117,6 +117,25 @@ func TestPendingBetsAfterRestartUseChainTimeAndDeadlineOrder(t *testing.T) {
 	}
 }
 
+func TestPendingBetsSkipsFinishedRoundsBeforeRPC(t *testing.T) {
+	n, db, address := pendingFixture(t, 200, 201)
+	previous := n.head.Hash()
+	n.head = &types.Header{Number: big.NewInt(6), Time: 110}
+	event := n.bets["1"]
+	event.Name, event.Payout = "RoundSettled", big.NewInt(0)
+	event.BlockNumber, event.BlockHash, event.TxHash = 6, n.head.Hash(), common.Hash{3}
+	batch := storage.EventBatch{Genesis: n.genesis.Hash(), Address: address, From: 6, To: 6,
+		PreviousBlockHash: previous, BlockHash: n.head.Hash(), Events: []casino.Event{event}}
+	if err := db.SaveEventBatch(t.Context(), batch); err != nil {
+		t.Fatal(err)
+	}
+	delete(n.bets, "1")
+	got, err := PendingBets(t.Context(), n, db, address)
+	if err != nil || len(got) != 1 || got[0].RoundID.Int64() != 2 || n.calls != 2 {
+		t.Fatalf("queue=%v calls=%d err=%v", got, n.calls, err)
+	}
+}
+
 func TestPendingBetsRejectsStaleOrPartialResults(t *testing.T) {
 	for _, name := range []string{"ahead", "behind", "genesis", "address", "replaced", "during read", "rpc", "player", "seed", "amount", "deadline"} {
 		t.Run(name, func(t *testing.T) {

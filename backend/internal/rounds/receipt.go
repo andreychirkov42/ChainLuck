@@ -16,6 +16,8 @@ type ReceiptReader interface {
 	TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error)
 }
 
+var errFailedReceipt = errors.New("транзакция завершилась ошибкой в блоке")
+
 func included(ctx context.Context, client ReceiptReader, hash common.Hash) (bool, error) {
 	receipt, err := readReceipt(ctx, client, hash)
 	return receipt != nil, err
@@ -33,8 +35,11 @@ func readReceipt(ctx context.Context, client ReceiptReader, hash common.Hash) (*
 		receipt.BlockNumber.Sign() < 0 || receipt.BlockHash == (common.Hash{}) {
 		return nil, fmt.Errorf("неверная квитанция транзакции %s", hash.Hex())
 	}
+	if receipt.Status == types.ReceiptStatusFailed {
+		return receipt, fmt.Errorf("%w: %s", errFailedReceipt, hash.Hex())
+	}
 	if receipt.Status != types.ReceiptStatusSuccessful {
-		return nil, fmt.Errorf("транзакция %s завершилась ошибкой в блоке", hash.Hex())
+		return nil, fmt.Errorf("неверный статус квитанции %s", hash.Hex())
 	}
 	return receipt, nil
 }

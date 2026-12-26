@@ -19,6 +19,7 @@ type Backend interface {
 	bind.ContractTransactor
 	casino.Caller
 	ChainID(context.Context) (*big.Int, error)
+	NonceAt(context.Context, common.Address, *big.Int) (uint64, error)
 	TransactionReceipt(context.Context, common.Hash) (*types.Receipt, error)
 }
 

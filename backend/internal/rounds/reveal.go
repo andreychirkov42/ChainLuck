@@ -7,6 +7,7 @@ import (
 	"math/big"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
+	"github.com/andreychirkov42/ChainLuck/backend/internal/config"
 	"github.com/andreychirkov42/ChainLuck/backend/internal/storage"
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/accounts/abi/bind/v2"
@@ -14,7 +15,15 @@ import (
 )
 
 func (opener Opener) Reveal(ctx context.Context, round *big.Int, gasLimit uint64) (common.Hash, error) {
-	state, err := opener.revealState(ctx, round)
+	network, err := opener.network(ctx)
+	if err != nil {
+		return common.Hash{}, err
+	}
+	return opener.revealAt(ctx, network, round, gasLimit)
+}
+
+func (opener Opener) revealAt(ctx context.Context, network networkState, round *big.Int, gasLimit uint64) (common.Hash, error) {
+	state, err := opener.revealStateAt(ctx, round, network)
 	if err != nil {
 		return common.Hash{}, err
 	}
@@ -57,8 +66,8 @@ func (opener Opener) Reveal(ctx context.Context, round *big.Int, gasLimit uint64
 }
 
 func (opener Opener) saveReveal(ctx context.Context, state revealState, data []byte, gasLimit uint64) (storage.RoundTransaction, error) {
-	if gasLimit == 0 {
-		return storage.RoundTransaction{}, errors.New("для раскрытия нужен лимит газа")
+	if gasLimit < config.MinRevealGas || gasLimit > config.MaxRevealGas {
+		return storage.RoundTransaction{}, errors.New("недопустимый лимит газа для раскрытия")
 	}
 	opts := bind.NewKeyedTransactor(opener.key, state.network.chainID)
 	opts.Context = ctx
