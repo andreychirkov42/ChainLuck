@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 
 	"github.com/andreychirkov42/ChainLuck/backend/internal/casino"
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func (store *Store) Events(ctx context.Context, from, to uint64) ([]casino.Event, error) {
@@ -30,9 +32,19 @@ func (store *Store) BetCandidates(ctx context.Context, through, timestamp uint64
 		return nil, fmt.Errorf("чтение ставок: %w", err)
 	}
 	cutoff := new(big.Int).SetUint64(timestamp)
-	return collectEvents(rows, func(event casino.Event) bool {
+	finished := make(map[common.Hash]bool)
+	bets, err := collectEvents(rows, func(event casino.Event) bool {
+		if event.Name == "RoundSettled" || event.Name == "BetRefunded" {
+			finished[common.BigToHash(event.RoundID)] = true
+		}
 		return event.Name == "BetPlaced" && event.Deadline.Cmp(cutoff) >= 0
 	})
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(bets, func(event casino.Event) bool {
+		return finished[common.BigToHash(event.RoundID)]
+	}), nil
 }
 
 func collectEvents(rows *sql.Rows, keep func(casino.Event) bool) ([]casino.Event, error) {

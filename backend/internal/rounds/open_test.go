@@ -19,15 +19,16 @@ import (
 )
 
 type testNode struct {
-	chain       int64
-	genesisTime uint64
-	nonce       uint64
-	owner       common.Address
-	sends       []*types.Transaction
-	beforeSend  func(*types.Transaction)
-	sendErr     error
-	known       bool
-	receipt     *types.Receipt
+	chain          int64
+	genesisTime    uint64
+	nonce          uint64
+	confirmedNonce uint64
+	owner          common.Address
+	sends          []*types.Transaction
+	beforeSend     func(*types.Transaction)
+	sendErr        error
+	known          bool
+	receipt        *types.Receipt
 }
 
 func (n *testNode) ChainID(context.Context) (*big.Int, error) {
@@ -54,6 +55,9 @@ func (*testNode) PendingCodeAt(context.Context, common.Address) ([]byte, error) 
 }
 func (n *testNode) PendingNonceAt(context.Context, common.Address) (uint64, error) {
 	return n.nonce, nil
+}
+func (n *testNode) NonceAt(context.Context, common.Address, *big.Int) (uint64, error) {
+	return n.confirmedNonce, nil
 }
 func (*testNode) SuggestGasPrice(context.Context) (*big.Int, error)             { return big.NewInt(10), nil }
 func (*testNode) SuggestGasTipCap(context.Context) (*big.Int, error)            { return big.NewInt(1), nil }

@@ -134,6 +134,7 @@ func activeBets(ctx context.Context, contract casino.Casino, block *big.Int, eve
 			return nil, fmt.Errorf("данные ставки не совпадают с контрактом в раунде %s", event.RoundID)
 		}
 		if bet.Status == casino.BetActive {
+			event.Commitment = bet.Commitment
 			pending = append(pending, event)
 		}
 	}

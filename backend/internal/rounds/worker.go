@@ -2,6 +2,7 @@ package rounds
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math/big"
 
@@ -40,8 +41,15 @@ func (opener Opener) Process(ctx context.Context, poolSize int, gasLimit uint64)
 	if err != nil {
 		return ProcessResult{}, err
 	}
-	if len(events) > 0 {
-		return opener.revealWorkerRound(ctx, events[0].RoundID, gasLimit)
+	for _, event := range events {
+		_, err := opener.store.RevealTransaction(ctx, event.Commitment)
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return ProcessResult{}, err
+		}
+		return opener.revealWorkerRound(ctx, network, event.RoundID, gasLimit)
 	}
 	if err := opener.validatePool(ctx, network, pool.Available); err != nil {
 		return ProcessResult{}, err
@@ -98,23 +106,23 @@ func (opener Opener) pendingReveal(ctx context.Context, network networkState, ev
 		return false, err
 	}
 	receipt, err := readReceipt(ctx, opener.client, tx.Hash())
-	if err != nil {
+	if err != nil && !errors.Is(err, errFailedReceipt) {
 		return false, err
 	}
-	if receipt == nil {
-		return true, nil
-	}
-	if receipt.BlockNumber.Cmp(network.block) > 0 {
+	if receipt != nil && receipt.BlockNumber.Cmp(network.block) > 0 {
 		return false, ErrQueueChanged
 	}
 	bet, err := opener.contract.Bet(ctx, event.RoundID, network.block)
 	if err != nil {
 		return false, err
 	}
-	if bet.Status != casino.BetSettled {
-		return false, errors.New("подтверждённое раскрытие не совпадает с состоянием ставки")
+	if bet.Commitment != event.Commitment || bet.Status == casino.BetNone {
+		return false, errors.New("раунд из журнала раскрытий не совпадает с контрактом")
 	}
-	return false, opener.checkHeader(ctx, receipt.BlockNumber, receipt.BlockHash)
+	if receipt == nil {
+		return opener.unconfirmedReveal(ctx, network, bet, tx, record.Raw)
+	}
+	return false, opener.confirmReveal(ctx, network, bet, tx, record.Raw, receipt)
 }
 
 func (opener Opener) validatePool(ctx context.Context, network networkState, events []casino.Event) error {
@@ -142,13 +150,17 @@ func (opener Opener) openWorkerRound(ctx context.Context, commitment common.Hash
 	return result, WaitReceipt(ctx, opener.client, hash)
 }
 
-func (opener Opener) revealWorkerRound(ctx context.Context, round *big.Int, gasLimit uint64) (ProcessResult, error) {
-	hash, err := opener.Reveal(ctx, round, gasLimit)
+func (opener Opener) revealWorkerRound(ctx context.Context, network networkState, round *big.Int, gasLimit uint64) (ProcessResult, error) {
+	hash, err := opener.revealAt(ctx, network, round, gasLimit)
 	result := ProcessResult{Action: "revealed", RoundID: new(big.Int).Set(round), TxHash: hash}
-	if err != nil {
-		return result, err
+	if err == nil {
+		err = WaitReceipt(ctx, opener.client, hash)
 	}
-	return result, WaitReceipt(ctx, opener.client, hash)
+	if errors.Is(err, errFailedReceipt) {
+		result.Action = "failed"
+		return result, errors.Join(err, ErrQueueChanged)
+	}
+	return result, err
 }
 
 func (opener Opener) fillWorkerPool(ctx context.Context) (ProcessResult, error) {
@@ -178,26 +190,34 @@ func (opener Opener) recoverWorker(ctx context.Context, network networkState, po
 		opening, lowest, hasRecovery = pool.Pending[0], record.Nonce, true
 	}
 	for _, event := range pool.Reveals {
-		isPending, err := opener.pendingReveal(ctx, network, event)
-		if err != nil {
-			return ProcessResult{}, false, err
-		}
-		if !isPending {
-			continue
-		}
 		record, err := opener.store.RevealTransaction(ctx, event.Commitment)
 		if err != nil {
 			return ProcessResult{}, false, err
 		}
-		if !hasRecovery || record.Nonce < lowest {
+		if hasRecovery && record.Nonce >= lowest {
+			break
+		}
+		isPending, err := opener.pendingReveal(ctx, network, event)
+		if err != nil {
+			return ProcessResult{}, false, err
+		}
+		if isPending {
 			round, lowest, hasRecovery = event.RoundID, record.Nonce, true
+			break
 		}
 	}
 	if !hasRecovery {
 		return ProcessResult{}, false, nil
 	}
+	next, err := opener.client.PendingNonceAt(ctx, crypto.PubkeyToAddress(opener.key.PublicKey))
+	if err != nil {
+		return ProcessResult{}, false, casino.ReadError(ctx, "проверка очереди транзакций", err)
+	}
+	if lowest > next {
+		return ProcessResult{}, false, nil
+	}
 	if round != nil {
-		result, err := opener.revealWorkerRound(ctx, round, gasLimit)
+		result, err := opener.revealWorkerRound(ctx, network, round, gasLimit)
 		return result, true, err
 	}
 	result, err := opener.openWorkerRound(ctx, opening, "recovered")

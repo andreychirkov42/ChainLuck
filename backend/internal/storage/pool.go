@@ -67,13 +67,17 @@ func (store *Store) RoundPool(ctx context.Context) (RoundPool, error) {
 }
 
 func (store *Store) poolReveals(ctx context.Context, events []casino.Event, pool *RoundPool) error {
-	rows, err := store.db.QueryContext(ctx, "SELECT commitment FROM reveals ORDER BY rowid")
+	rows, err := store.db.QueryContext(ctx, `SELECT commitment FROM reveals
+ WHERE commitment NOT IN (SELECT commitment FROM checked_reveals) ORDER BY length(nonce),nonce`)
 	if err != nil {
 		return fmt.Errorf("чтение журнала раскрытий: %w", err)
 	}
 	hashes, readErr := readHashes(rows)
 	if err := errors.Join(readErr, rows.Close()); err != nil {
 		return err
+	}
+	if len(hashes) == 0 {
+		return nil
 	}
 	opened := make(map[common.Hash]casino.Event)
 	for _, event := range events {

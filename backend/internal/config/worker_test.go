@@ -2,6 +2,16 @@ package config
 
 import "testing"
 
+func TestWorkerRejectsInsufficientRevealGas(t *testing.T) {
+	t.Setenv("POOL_SIZE", "1")
+	for _, value := range []string{"21000", "50000", "119999"} {
+		t.Setenv("REVEAL_GAS_LIMIT", value)
+		if _, err := LoadWorker(); err == nil {
+			t.Errorf("accepted gas limit %s", value)
+		}
+	}
+}
+
 func TestWorkerSettings(t *testing.T) {
 	t.Setenv("POOL_SIZE", "")
 	t.Setenv("REVEAL_GAS_LIMIT", "")

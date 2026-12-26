@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-const MinRevealGas uint64 = 21000
+const MinRevealGas uint64 = 120000
 const MaxRevealGas uint64 = 3000000
 const MaxPoolSize = 100
 
