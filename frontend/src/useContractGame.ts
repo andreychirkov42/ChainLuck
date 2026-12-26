@@ -1,14 +1,7 @@
-import {
-  Interface,
-  getAddress,
-  hexlify,
-  isHexString,
-  keccak256,
-  randomBytes,
-  type Eip1193Provider,
-} from 'ethers'
+import { getAddress, hexlify, isHexString, randomBytes, type Eip1193Provider } from 'ethers'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
-import { outcomeFor, multiplier, type Game } from './demo'
+import type { Game } from './demo'
+import { abi, address, calculateRound, chip, codes } from './contractRounds'
 
 type Connection = {
   provider: Eip1193Provider
@@ -21,16 +14,6 @@ export const contractChips = ref<bigint>()
 export const refreshingChips = ref(false)
 export const connected = ref(false)
 
-const abi = new Interface([
-  'function roundCount() view returns(uint256)',
-  'function bets(uint256) view returns(address player,uint256 amount,bytes32 playerSeed,uint256 deadline,uint8 status,uint8 game,uint8 choice)',
-  'function commitments(uint256) view returns(bytes32)',
-  'function placeBet(uint256,bytes32,uint8,uint8,uint256)',
-  'event RoundSettled(uint256 indexed roundId,address indexed player,bytes32 secret,uint256 payout,uint8 game,uint8 result)',
-])
-const codes = { coin: [0, 0], roulette: [1, 2], dice: [2, 5] } as const
-const chip = 10n ** 15n
-const address = import.meta.env.VITE_CASINO_ADDRESS
 type Ticket = {
   id: string
   seed: string
@@ -229,18 +212,16 @@ export function useContractGame(game: Game) {
             !event ||
             event.roundId !== BigInt(bet.id) ||
             event.player !== player.account ||
-            event.game !== BigInt(kind) ||
-            keccak256(event.secret) !== commitment
+            event.game !== BigInt(kind)
           )
             throw new Error()
-          const random = BigInt(keccak256(event.secret + bet.seed.slice(2)))
-          const result = outcomeFor(game, random)
-          const payout =
-            result.outcome === bet.choice ? bet.stake * multiplier(game, bet.choice) : 0
-          if (
-            event.result !== BigInt(offset + game.options.indexOf(result.outcome)) ||
-            event.payout !== BigInt(payout) * chip
-          )
+          const {
+            draw: result,
+            code,
+            payout,
+            secretHash,
+          } = calculateRound(game, bet.choice, state.amount, event.secret, bet.seed)
+          if (secretHash !== commitment || event.result !== code || event.payout !== payout)
             throw new Error()
           clear('')
           player.refresh()
@@ -249,7 +230,7 @@ export function useContractGame(game: Game) {
             game: game.name,
             choice: bet.choice,
             stake: bet.stake,
-            change: payout - bet.stake,
+            change: Number(payout / chip) - bet.stake,
             id: bet.id,
           }
         }

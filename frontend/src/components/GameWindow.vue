@@ -7,7 +7,6 @@ import {
   multiplier,
   play,
   restart,
-  rounds,
   stakeError,
   stakes,
   type Game,
@@ -95,7 +94,6 @@ async function playRound() {
     wheel.value?.reset()
     return
   }
-  if (connected.value) rounds.value.unshift(round)
   const animation =
     coin.value?.flip(round.result === game.options[1]) ??
     (round.dice && firstDie.value && secondDie.value
