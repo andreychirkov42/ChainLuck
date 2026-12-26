@@ -2,6 +2,8 @@
 import { Interface, formatEther, getAddress, type Eip1193Provider } from 'ethers'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
+import ChipCashier from './ChipCashier.vue'
+
 type Provider = Eip1193Provider & {
   on(event: string, handler: (value: unknown) => void): void
   removeListener(event: string, handler: (value: unknown) => void): void
@@ -10,6 +12,8 @@ type Provider = Eip1193Provider & {
 const emit = defineEmits<{ chips: [value: string | undefined] }>()
 const casinoAddress = import.meta.env.VITE_CASINO_ADDRESS
 const casino = new Interface(['function chips(address) view returns (uint256)'])
+const chipsAvailable = ref<bigint>()
+const weiAvailable = ref<bigint>()
 const chipBalance = ref('')
 const localChain = 31337n
 const chainId = '0x' + localChain.toString(16)
@@ -35,6 +39,8 @@ let balanceRevision = 0
 
 function stopBalance() {
   balanceRevision++
+  chipsAvailable.value = undefined
+  weiAvailable.value = undefined
   window.clearTimeout(etherTimer)
   window.clearTimeout(chipTimer)
   exactBalance.value = undefined
@@ -52,9 +58,12 @@ async function readChips(provider: Provider, address: string, version: number) {
     if (version !== balanceRevision) return
     if (typeof result !== 'string' || !/^0x[0-9a-f]{64}$/i.test(result)) throw new Error()
     const [chips] = casino.decodeFunctionResult('chips', result)
+    chipsAvailable.value = chips
     chipBalance.value = 'Фишки в контракте: ' + chips.toLocaleString('ru-RU')
   } catch {
-    if (version === balanceRevision) chipBalance.value = 'Фишки недоступны'
+    if (version !== balanceRevision) return
+    chipsAvailable.value = undefined
+    chipBalance.value = 'Фишки недоступны'
   }
   if (version === balanceRevision) {
     chipTimer = window.setTimeout(() => readChips(provider, address, version), 10000)
@@ -73,12 +82,14 @@ async function readEther(provider: Provider, address: string, version: number) {
     })
     if (version !== balanceRevision) return
     const wei = parseQuantity(value)
+    weiAvailable.value = wei
     const step = 10n ** 14n
     const rounded = ((wei + step / 2n) / step) * step
     exactBalance.value = etherText(wei)
     walletBalance.value = wei > 0n && rounded === 0n ? '< 0,0001 ETH' : etherText(rounded)
   } catch {
     if (version !== balanceRevision) return
+    weiAvailable.value = undefined
     exactBalance.value = undefined
     walletBalance.value = 'Баланс недоступен'
   }
@@ -270,6 +281,17 @@ onUnmounted(() => {
     <span v-if="walletBalance" class="wallet-balance" :title="exactBalance" role="status">{{
       walletBalance
     }}</span>
+    <ChipCashier
+      v-if="wallet && account && chain === localChain"
+      :key="account"
+      :provider="wallet"
+      :account="account"
+      :casino-address="casinoAddress"
+      :chain-id="chainId"
+      :chips="chipsAvailable"
+      :wei="weiAvailable"
+      @confirmed="refresh"
+    />
     <small role="status">{{ error || (account ? network : '') }}</small>
   </div>
 </template>
