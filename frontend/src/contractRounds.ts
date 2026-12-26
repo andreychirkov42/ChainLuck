@@ -3,6 +3,7 @@ import { outcomeFor, multiplier, type Game } from './demo'
 
 export const abi = new Interface([
   'function roundCount() view returns(uint256)',
+  'function refund(uint256)',
   'function bets(uint256) view returns(address player,uint256 amount,bytes32 playerSeed,uint256 deadline,uint8 status,uint8 game,uint8 choice)',
   'function commitments(uint256) view returns(bytes32)',
   'function placeBet(uint256,bytes32,uint8,uint8,uint256)',

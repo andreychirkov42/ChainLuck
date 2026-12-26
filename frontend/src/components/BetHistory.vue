@@ -5,6 +5,7 @@ import { chip } from '../contractRounds'
 import { connected, connection } from '../useContractGame'
 import { readHistory, type HistoryRow } from '../betHistory'
 import { formatChips, rounds } from '../demo'
+import BetRefund from './BetRefund.vue'
 
 defineEmits<{ close: [] }>()
 const dialog = useTemplateRef<HTMLDialogElement>('history')
@@ -71,7 +72,7 @@ onUnmounted(() => {
             <b v-if="row.status === 'settled' && row.verified" :class="{ loss: row.change < 0n }"
               >{{ row.change > 0n ? '+' : '' }}{{ row.change.toLocaleString('ru-RU') }}</b
             >
-            <b v-else-if="row.status === 'pending'">Ждём раскрытия</b>
+            <b v-else-if="row.status === 'pending'">Раунд не завершён</b>
             <b v-else-if="row.status === 'refunded'">Ставка возвращена</b>
             <b v-else class="loss">Проверка не пройдена</b>
           </div>
@@ -126,7 +127,8 @@ onUnmounted(() => {
               </dl>
             </details>
           </template>
-          <details v-else>
+          <BetRefund v-else-if="row.status === 'pending'" :row="row" @returned="load" />
+          <details v-if="row.status !== 'settled'">
             <summary>Транзакции</summary>
             <dl>
               <dt>Ставка</dt>

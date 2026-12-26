@@ -56,7 +56,14 @@ function describe(bet: Entry, opening?: Entry, end?: Entry) {
     tx: bet.tx,
     block: bet.block,
   }
-  if (!end) return { ...base, status: 'pending' as const }
+  if (!end)
+    return {
+      ...base,
+      status: 'pending' as const,
+      deadline: BigInt(bet.args.deadline),
+      seed: String(bet.args.playerSeed),
+      gameId: game.id,
+    }
   if (!before(bet, end)) throw new Error()
   if (end.name === 'BetRefunded') {
     if (end.args.amount !== amount) throw new Error()

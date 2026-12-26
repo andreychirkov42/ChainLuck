@@ -51,10 +51,21 @@ export async function readRpc(provider: Eip1193Provider, method: string, params:
   }
 }
 
+function ticketKey(account: string | undefined, game: Game['id']) {
+  return 'chainluck:bet:31337:' + address + ':' + account + ':' + game
+}
+
+export function clearRefundedTicket(account: string, game: Game['id'], id: string, seed: string) {
+  const key = ticketKey(account, game)
+  flush(key)
+  const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+  if (saved?.id === id && saved.seed === seed) sessionStorage.removeItem(key)
+}
+
 export function useContractGame(game: Game) {
   const session = connection.value
   const [kind, offset] = codes[game.id]
-  const key = 'chainluck:bet:31337:' + address + ':' + session?.account + ':' + game.id
+  const key = ticketKey(session?.account, game.id)
   const notice = ref('')
   const busy = ref(false)
   const ticket = shallowRef<Ticket>()
@@ -264,7 +275,10 @@ export function useContractGame(game: Game) {
       }
       await new Promise((resolve) => window.setTimeout(resolve, 500))
     }
-    notice.value = 'Раунд №' + bet.id + ' пока не завершён. Проверь статус позже.'
+    notice.value =
+      'Раунд №' +
+      bet.id +
+      ' пока не завершён. После истечения срока раскрытия открой историю ставок для возврата фишек.'
   }
 
   async function playContract(choice: string, stake: number, onAccepted: () => void) {
