@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
-import { formatChips, rounds } from '../demo'
+import { ref, useTemplateRef } from 'vue'
+import BetHistory from './BetHistory.vue'
 
-const historyDialog = useTemplateRef<HTMLDialogElement>('history')
+const showHistory = ref(false)
 const fairnessDialog = useTemplateRef<HTMLDialogElement>('fairness')
 
 function openDialog(dialog: HTMLDialogElement | null) {
@@ -10,31 +10,23 @@ function openDialog(dialog: HTMLDialogElement | null) {
   dialog.showModal()
   dialog.scrollTop = 0
 }
+
+function openHistory() {
+  fairnessDialog.value?.close()
+  showHistory.value = true
+}
 </script>
 
 <template>
   <nav aria-label="Игровой зал">
     <a href="#games">Игры</a>
-    <button type="button" aria-haspopup="dialog" @click="openDialog(historyDialog)">История</button>
+    <button type="button" aria-haspopup="dialog" @click="showHistory = true">История</button>
     <button type="button" aria-haspopup="dialog" @click="openDialog(fairnessDialog)">
       Честность
     </button>
   </nav>
 
-  <dialog ref="history" aria-labelledby="history-title">
-    <h2 id="history-title" tabindex="-1" autofocus>История за сеанс</h2>
-    <p v-if="!rounds.length">Раундов пока нет. Выбери стол в игровом зале.</p>
-    <ol v-else class="rounds" reversed>
-      <li v-for="(round, index) in rounds" :key="rounds.length - index">
-        <strong>{{ round.game }} · {{ round.choice }}</strong>
-        <div>Ставка {{ round.stake }} · {{ round.result }}</div>
-        <b :class="{ loss: round.change < 0 }"
-          >{{ round.change > 0 ? '+' : '' }}{{ formatChips(round.change) }}</b
-        >
-      </li>
-    </ol>
-    <form method="dialog"><button>Вернуться в зал</button></form>
-  </dialog>
+  <BetHistory v-if="showHistory" @close="showHistory = false" />
 
   <dialog ref="fairness" aria-labelledby="fairness-title">
     <h2 id="fairness-title" tabindex="-1" autofocus>Как проверить раунд</h2>
@@ -42,19 +34,24 @@ function openDialog(dialog: HTMLDialogElement | null) {
     <ol>
       <li>До ставки крупье публикует хеш секретного числа.</li>
       <li>После ставки крупье раскрывает число. Его хеш должен совпасть с опубликованным.</li>
-      <li>Перед показом результата приложение сверяет исход и выплату с данными контракта.</li>
+      <li>
+        Приложение вычисляет Keccak-256 от секрета и сида игрока, повторяет расчёт игры и сверяет
+        исход и выплату с событием контракта.
+      </li>
     </ol>
-    <form method="dialog"><button>Вернуться в зал</button></form>
+    <p>Открой завершённую ставку в истории, чтобы увидеть исходные данные и результат проверки.</p>
+    <form method="dialog" class="actions">
+      <button type="button" aria-haspopup="dialog" @click="openHistory">Открыть историю</button>
+      <button>Вернуться в зал</button>
+    </form>
   </dialog>
 </template>
 
 <style scoped>
-.rounds li {
-  padding-block: 0.5rem;
-  border-bottom: 1px solid #96733d70;
-}
-.loss {
-  color: var(--color-accent);
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 nav {
   display: flex;
