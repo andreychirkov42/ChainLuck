@@ -10,4 +10,4 @@ ChainLuck
 2. andreychirkov42 — сервис-крупье на Go.
 3. Yakov008 — фронтенд и GitHub Actions.
 
-Исходники находятся в contracts, backend и frontend. Запуск бэкенда описан в [backend/README.md](backend/README.md). Фронтенд пока работает в демонстрационном режиме.
+Исходники находятся в contracts, backend и frontend. Запуск бэкенда описан в [backend/README.md](backend/README.md). Игры во фронтенде пока работают в демонстрационном режиме.

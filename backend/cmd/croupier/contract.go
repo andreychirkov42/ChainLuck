@@ -17,6 +17,10 @@ func runCommand(args []string) error {
 	}
 	if len(args) == 1 {
 		switch args[0] {
+		case "worker":
+			return runWorker(true)
+		case "process":
+			return runWorker(false)
 		case "serve":
 			return runServe()
 		case "contract":
@@ -41,7 +45,7 @@ func runCommand(args []string) error {
 	if len(args) == 2 && args[0] == "check-reveal" {
 		return runCheckReveal(args[1])
 	}
-	return errors.New("использование: croupier [serve | contract | bet ROUND_ID | check-reveal ROUND_ID | check-queue | watch-queue | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events | pending-bets]")
+	return errors.New("использование: croupier [worker | process | serve | contract | bet ROUND_ID | check-reveal ROUND_ID | check-queue | watch-queue | open-round HASH | events FROM_BLOCK TO_BLOCK | sync-events | watch-events | pending-bets]")
 }
 
 func showContract() error {
