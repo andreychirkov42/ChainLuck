@@ -83,4 +83,47 @@ jobs:
         run: forge test -vv
 
       - name: Report test coverage
-        run: forge coverage --report summary
+        run: forge coverage --report summary --report lcov --report-file lcov.info
+
+      - name: Require at least 75% contract line coverage
+        run: |
+          awk -F: '
+            /^SF:/ {
+              if (source) invalid = 1
+              source = ($2 ~ /^src\//)
+              if (source && seen[$0]++) invalid = 1
+              hasLines = hasHits = 0
+              found = hits = -1
+            }
+            source && /^DA:[1-9][0-9]*,[0-9]+(,[^,]+)?$/ {
+              hasLines = 1
+              split($0, line, ",")
+              if (line[2] + 0 > 0) hasHits = 1
+            }
+            source && /^LF:/ {
+              if (found != -1 || $0 !~ /^LF:[0-9]+$/) invalid = 1
+              found = $2 + 0
+            }
+            source && /^LH:/ {
+              if (hits != -1 || $0 !~ /^LH:[0-9]+$/) invalid = 1
+              hits = $2 + 0
+            }
+            source && /^end_of_record$/ {
+              if (hits < 0 || hits > found || (found > 0 && !hasLines)) invalid = 1
+              if (hits > 0 && !hasHits) invalid = 1
+              total += found
+              covered += hits
+              source = 0
+            }
+            END {
+              if (invalid || source || total <= 0) {
+                print "::error::Missing or invalid contract line coverage"
+                exit 1
+              }
+              printf "Contract lines covered: %d/%d (%.2f%%)\n", covered, total, 100 * covered / total
+              if (100 * covered < 75 * total) {
+                print "::error::Contract line coverage is below 75%"
+                exit 1
+              }
+            }
+          ' lcov.info
