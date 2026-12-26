@@ -4,9 +4,8 @@ import {Test} from "forge-std/Test.sol";
 import {GameLogic} from "../src/GameLogic.sol";
 
 contract GameLogicTest is Test {
-    uint private constant STANDARD_MULTIPLIER = 2;
-    uint private constant ZERO_MULTIPLIER = 36;
-    uint private constant EXACT_SEVEN_MULTIPLIER = 5;
+    uint private constant CHIP_VALUE = 0.0001 ether;
+    uint private constant MIN_BET_CHIPS = 20;
     uint private constant ROULETTE_POCKETS = 37;
     uint private constant DIE_SIDES = 6;
     uint private constant TARGET_SUM = 7;
@@ -57,15 +56,15 @@ contract GameLogicTest is Test {
         assertEq(exact, 6);
     }
 
-    function testFuzzPayouts(uint96 rawAmount) public pure {
-        uint amount = uint(rawAmount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.HEADS, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.TAILS, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.RED, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.BLACK, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.ZERO, amount), ZERO_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.UNDER_SEVEN, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.OVER_SEVEN, amount), STANDARD_MULTIPLIER * amount);
-        assertEq(GameLogic.maxPayout(GameLogic.BetChoice.EXACT_SEVEN, amount), EXACT_SEVEN_MULTIPLIER * amount);
+    function testFuzzPayouts(uint rawChips) public pure {
+        uint stake = bound(rawChips, MIN_BET_CHIPS, 100000);
+        uint amount = stake * CHIP_VALUE;
+
+        uint[8] memory payoutsPerTwenty = [uint(39), 39, 40, 40, 720, 47, 47, 117];
+
+        for (uint i; i < payoutsPerTwenty.length; i++) {
+            uint expected = stake * payoutsPerTwenty[i] / 20 * CHIP_VALUE;
+            assertEq(GameLogic.maxPayout(GameLogic.BetChoice(i), amount), expected);
+        }
     }
 }

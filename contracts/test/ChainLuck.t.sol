@@ -16,7 +16,10 @@ contract ChainLuckTest is Test {
     bytes32 private constant OTHER_SEED = bytes32(0);
     bytes32 private constant COMMITMENT = 0x290decd9548b62a8d60345a988386fc84ba6bc95484008f6362f93160ef3e563;
 
-    uint private constant CHIP_VALUE = 0.001 ether;
+    uint private constant CHIP_VALUE = 0.0001 ether;
+    uint private constant MIN_BET_CHIPS = 20;
+    uint private constant SCALE = 100;
+    uint private constant COIN_RATE = 195;
     uint private constant REVEAL_WINDOW = 5 minutes;
     uint private constant BET_TIME = 1000;
     uint private constant INITIAL_PLAYER_BALANCE = 10 ether;
@@ -144,7 +147,7 @@ contract ChainLuckTest is Test {
 
         vm.warp(BET_TIME);
         vm.prank(PLAYER);
-        game.placeBet(id, SEED, G.GameType.ROULETTE, G.BetChoice.BLACK, 2000);
+        game.placeBet(id, SEED, G.GameType.ROULETTE, G.BetChoice.BLACK, 20000);
 
         (
             address player,
@@ -165,7 +168,7 @@ contract ChainLuckTest is Test {
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 3 ether);
         assertEq(address(game).balance, 7 ether);
         assertEq(game.reserved(), 4 ether);
-        assertEq(game.chips(PLAYER), 1000);
+        assertEq(game.chips(PLAYER), 10000);
         assertEq(game.totalCredits(), 1 ether);
     }
 
@@ -178,7 +181,7 @@ contract ChainLuckTest is Test {
         vm.expectEmit(true, true, false, true, address(game));
         emit BetPlaced(id, PLAYER, 1 ether, SEED, block.timestamp + REVEAL_WINDOW, G.GameType.COIN_FLIP, G.BetChoice.HEADS);
         vm.prank(PLAYER);
-        game.placeBet(id, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 1000);
+        game.placeBet(id, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 10000);
     }
 
     function testBetRejectsZeroAndUnknownIds() public {
@@ -187,14 +190,14 @@ contract ChainLuckTest is Test {
         vm.startPrank(PLAYER);
         game.deposit{value: 1 ether}();
         vm.expectRevert(ChainLuck.UnknownRound.selector);
-        game.placeBet(0, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 1000);
+        game.placeBet(0, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 10000);
         vm.expectRevert(ChainLuck.UnknownRound.selector);
-        game.placeBet(2, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 1000);
+        game.placeBet(2, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 10000);
         vm.stopPrank();
 
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 1 ether);
         assertEq(address(game).balance, 3 ether);
-        assertEq(game.chips(PLAYER), 1000);
+        assertEq(game.chips(PLAYER), 10000);
         assertEq(game.reserved(), 0);
     }
 
@@ -213,65 +216,69 @@ contract ChainLuckTest is Test {
         uint id = game.openRound(COMMITMENT);
         vm.startPrank(PLAYER);
         game.deposit{value: 1 ether}();
-        game.placeBet(id, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 1000);
+        game.placeBet(id, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, 10000);
         vm.stopPrank();
 
         vm.startPrank(OTHER);
         game.deposit{value: 2 ether}();
         vm.expectRevert(ChainLuck.AlreadyBet.selector);
-        game.placeBet(id, OTHER_SEED, G.GameType.DICE, G.BetChoice.OVER_SEVEN, 2000);
+        game.placeBet(id, OTHER_SEED, G.GameType.DICE, G.BetChoice.OVER_SEVEN, 20000);
         vm.stopPrank();
 
         (address player, uint amount, bytes32 seed,,,,) = game.bets(id);
         assertEq(player, PLAYER);
         assertEq(amount, 1 ether);
         assertEq(seed, SEED);
-        assertEq(game.chips(OTHER), 2000);
+        assertEq(game.chips(OTHER), 20000);
         assertEq(game.totalCredits(), 2 ether);
-        assertEq(game.reserved(), 2 ether);
+        assertEq(game.reserved(), 1.95 ether);
     }
 
     function testBetReservesFundsAcrossRounds() public {
-        game.fund{value: 10 ether}();
+        game.fund{value: 11.4 ether}();
+
         uint first = game.openRound(COMMITMENT);
         uint second = game.openRound(keccak256(abi.encodePacked(SEED)));
         uint third = game.openRound(keccak256(abi.encodePacked(THIRD_SECRET)));
 
         vm.startPrank(PLAYER);
         game.deposit{value: 6 ether}();
-        game.placeBet(first, SEED, G.GameType.DICE, G.BetChoice.UNDER_SEVEN, 4000);
-        vm.stopPrank();
-        vm.startPrank(OTHER);
-        game.deposit{value: 5 ether}();
-        game.placeBet(second, SEED, G.GameType.ROULETTE, G.BetChoice.RED, 5000);
+        game.placeBet(first, SEED, G.GameType.DICE, G.BetChoice.UNDER_SEVEN, 40000);
         vm.stopPrank();
 
-        assertEq(address(game).balance, 21 ether);
-        assertEq(game.reserved(), 18 ether);
+        vm.startPrank(OTHER);
+        game.deposit{value: 5 ether}();
+        game.placeBet(second, SEED, G.GameType.ROULETTE, G.BetChoice.RED, 50000);
+        vm.stopPrank();
+
+        assertEq(address(game).balance, 22.4 ether);
+        assertEq(game.reserved(), 19.4 ether);
         assertEq(game.totalCredits(), 2 ether);
 
         vm.expectRevert(ChainLuck.BankTooSmall.selector);
         vm.prank(PLAYER);
-        game.placeBet(third, SEED, G.GameType.COIN_FLIP, G.BetChoice.TAILS, 2000);
+        game.placeBet(third, SEED, G.GameType.COIN_FLIP, G.BetChoice.TAILS, 20000);
 
-        assertEq(address(game).balance, 21 ether);
-        assertEq(game.reserved(), 18 ether);
-        assertEq(game.chips(PLAYER), 2000);
+        assertEq(address(game).balance, 22.4 ether);
+        assertEq(game.reserved(), 19.4 ether);
+        assertEq(game.chips(PLAYER), 20000);
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 6 ether);
 
         vm.prank(PLAYER);
-        game.placeBet(third, SEED, G.GameType.COIN_FLIP, G.BetChoice.TAILS, 1000);
-        assertEq(address(game).balance, 21 ether);
-        assertEq(game.reserved(), 20 ether);
+        game.placeBet(third, SEED, G.GameType.COIN_FLIP, G.BetChoice.TAILS, 10000);
+
+        assertEq(address(game).balance, 22.4 ether);
+        assertEq(game.reserved(), 21.35 ether);
         assertEq(game.totalCredits(), 1 ether);
     }
 
     function testFuzzBankBoundary(uint rawChips) public {
-        uint stake = bound(rawChips, 1, INITIAL_PLAYER_BALANCE / CHIP_VALUE);
+        uint stake = bound(rawChips, MIN_BET_CHIPS, INITIAL_PLAYER_BALANCE / CHIP_VALUE);
         uint amount = stake * CHIP_VALUE;
         uint id = game.openRound(COMMITMENT);
+        uint payout = stake * COIN_RATE / SCALE * CHIP_VALUE;
 
-        game.fund{value: amount - 1 wei}();
+        game.fund{value: payout - amount - 1 wei}();
         vm.startPrank(PLAYER);
         game.deposit{value: amount}();
         vm.expectRevert(ChainLuck.BankTooSmall.selector);
@@ -285,8 +292,40 @@ contract ChainLuckTest is Test {
         vm.prank(PLAYER);
         game.placeBet(id, SEED, G.GameType.COIN_FLIP, G.BetChoice.HEADS, stake);
 
-        assertEq(game.reserved(), 2 * amount);
-        assertEq(address(game).balance, 2 * amount);
+        assertEq(game.reserved(), payout);
+        assertEq(address(game).balance, payout);
         assertEq(game.totalCredits(), 0);
+    }
+
+    function testMinimumBet() public {
+        game.fund{value: 1 ether}();
+        uint id = game.openRound(COMMITMENT);
+
+        vm.startPrank(PLAYER);
+        game.deposit{value: MIN_BET_CHIPS * CHIP_VALUE}();
+
+        vm.expectRevert(ChainLuck.BetTooSmall.selector);
+        game.placeBet(
+            id,
+            SEED,
+            G.GameType.COIN_FLIP,
+            G.BetChoice.HEADS,
+            MIN_BET_CHIPS - 1
+        );
+
+        assertEq(game.chips(PLAYER), MIN_BET_CHIPS);
+        assertEq(game.reserved(), 0);
+
+        game.placeBet(
+            id,
+            SEED,
+            G.GameType.COIN_FLIP,
+            G.BetChoice.HEADS,
+            MIN_BET_CHIPS
+        );
+
+        vm.stopPrank();
+
+        assertEq(game.reserved(), 39 * CHIP_VALUE);
     }
 }

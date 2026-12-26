@@ -1,6 +1,15 @@
 pragma solidity ^0.8.10;
 
 library GameLogic {
+
+    uint internal constant CHIP_VALUE = 0.0001 ether;
+    uint private constant SCALE = 100;
+    uint private constant COIN_RATE = 195;
+    uint private constant COLOR_RATE = 200;
+    uint private constant ZERO_RATE = 3600;
+    uint private constant DICE_RATE = 235;
+    uint private constant SEVEN_RATE = 585;
+
     enum GameType {
         COIN_FLIP,
         ROULETTE,
@@ -56,8 +65,16 @@ library GameLogic {
     }
 
     function maxPayout(BetChoice _choice, uint _amount) internal pure returns (uint) {
-        if (_choice == BetChoice.ZERO) return 36 * _amount;
-        if (_choice == BetChoice.EXACT_SEVEN) return 5 * _amount;
-        return 2 * _amount;
+        uint stake = _amount / CHIP_VALUE;
+        uint payoutChips = stake * _rate(_choice) / SCALE;
+        return payoutChips * CHIP_VALUE;
+    }
+
+    function _rate(BetChoice _choice) private pure returns (uint) {
+        if (_choice == BetChoice.HEADS || _choice == BetChoice.TAILS) return COIN_RATE;
+        if (_choice == BetChoice.RED || _choice == BetChoice.BLACK) return COLOR_RATE;
+        if (_choice == BetChoice.ZERO) return ZERO_RATE;
+        if (_choice == BetChoice.EXACT_SEVEN) return SEVEN_RATE;
+        return DICE_RATE;
     }
 }
