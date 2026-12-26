@@ -2,6 +2,8 @@
 import { Interface, formatEther, getAddress, type Eip1193Provider } from 'ethers'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
+import { connected, connection, contractChips, readRpc, refreshingChips } from '../useContractGame'
+import { rounds } from '../demo'
 import ChipCashier from './ChipCashier.vue'
 
 type Provider = Eip1193Provider & {
@@ -12,8 +14,9 @@ type Provider = Eip1193Provider & {
 const emit = defineEmits<{ chips: [value: string | undefined] }>()
 const casinoAddress = import.meta.env.VITE_CASINO_ADDRESS
 const casino = new Interface(['function chips(address) view returns (uint256)'])
-const chipsAvailable = ref<bigint>()
+const chipsAvailable = contractChips
 const weiAvailable = ref<bigint>()
+const refreshingEther = ref(false)
 const chipBalance = ref('')
 const localChain = 31337n
 const chainId = '0x' + localChain.toString(16)
@@ -21,6 +24,10 @@ const account = ref('')
 const chain = ref<bigint>()
 const walletBalance = ref('')
 const exactBalance = ref<string>()
+
+watch([account, chain], () => {
+  rounds.value = []
+})
 
 watch([account, chain, chipBalance], () => {
   emit(
@@ -37,12 +44,27 @@ let etherTimer: number | undefined
 let chipTimer: number | undefined
 let balanceRevision = 0
 
-function stopBalance() {
+function updateBalances() {
+  if (!connection.value || !wallet || !account.value || chain.value !== localChain) return
+  cancelBalanceReads()
+  refreshingChips.value = true
+  refreshingEther.value = true
+  void readEther(wallet, account.value, balanceRevision)
+  void readChips(wallet, account.value, balanceRevision)
+}
+
+function cancelBalanceReads() {
   balanceRevision++
-  chipsAvailable.value = undefined
-  weiAvailable.value = undefined
   window.clearTimeout(etherTimer)
   window.clearTimeout(chipTimer)
+}
+
+function resetBalances() {
+  cancelBalanceReads()
+  refreshingChips.value = false
+  refreshingEther.value = false
+  chipsAvailable.value = undefined
+  weiAvailable.value = undefined
   exactBalance.value = undefined
   walletBalance.value = ''
   chipBalance.value = 'Проверяем фишки…'
@@ -51,10 +73,10 @@ function stopBalance() {
 async function readChips(provider: Provider, address: string, version: number) {
   try {
     const data = casino.encodeFunctionData('chips', [address])
-    const result = await provider.request({
-      method: 'eth_call',
-      params: [{ to: getAddress(casinoAddress), data }, 'latest'],
-    })
+    const result = await readRpc(provider, 'eth_call', [
+      { to: getAddress(casinoAddress), data },
+      'latest',
+    ])
     if (version !== balanceRevision) return
     if (typeof result !== 'string' || !/^0x[0-9a-f]{64}$/i.test(result)) throw new Error()
     const [chips] = casino.decodeFunctionResult('chips', result)
@@ -66,6 +88,7 @@ async function readChips(provider: Provider, address: string, version: number) {
     chipBalance.value = 'Фишки недоступны'
   }
   if (version === balanceRevision) {
+    refreshingChips.value = false
     chipTimer = window.setTimeout(() => readChips(provider, address, version), 10000)
   }
 }
@@ -76,10 +99,7 @@ function etherText(wei: bigint) {
 
 async function readEther(provider: Provider, address: string, version: number) {
   try {
-    const value = await provider.request({
-      method: 'eth_getBalance',
-      params: [address, 'latest'],
-    })
+    const value = await readRpc(provider, 'eth_getBalance', [address, 'latest'])
     if (version !== balanceRevision) return
     const wei = parseQuantity(value)
     weiAvailable.value = wei
@@ -93,6 +113,7 @@ async function readEther(provider: Provider, address: string, version: number) {
     exactBalance.value = undefined
     walletBalance.value = 'Баланс недоступен'
   }
+  refreshingEther.value = false
   etherTimer = window.setTimeout(() => readEther(provider, address, version), 10000)
 }
 
@@ -116,7 +137,9 @@ function disconnect() {
 }
 
 function reset() {
-  stopBalance()
+  connected.value = false
+  connection.value = undefined
+  resetBalances()
   revision++
   account.value = ''
   chain.value = undefined
@@ -139,7 +162,8 @@ function parseQuantity(id: unknown) {
 
 async function refresh() {
   if (!wallet) return
-  stopBalance()
+  connection.value = undefined
+  resetBalances()
   const current = ++revision
   try {
     const [accounts, id] = await Promise.all([
@@ -151,12 +175,13 @@ async function refresh() {
       throw new Error()
     }
     account.value = accounts.length ? getAddress(accounts[0]) : ''
+    connected.value = !!account.value
     chain.value = parseQuantity(id)
     error.value = ''
     if (account.value && chain.value === localChain) {
+      connection.value = { provider: wallet, account: account.value, refresh: updateBalances }
       walletBalance.value = 'Запрашиваем баланс…'
-      void readEther(wallet, account.value, balanceRevision)
-      void readChips(wallet, account.value, balanceRevision)
+      updateBalances()
     }
   } catch {
     if (current !== revision) return
@@ -250,7 +275,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  stopBalance()
+  reset()
   attempt++
   revision++
   window.removeEventListener('eip6963:announceProvider', discover)
@@ -290,7 +315,8 @@ onUnmounted(() => {
       :chain-id="chainId"
       :chips="chipsAvailable"
       :wei="weiAvailable"
-      @confirmed="refresh"
+      :refreshing="refreshingChips || refreshingEther"
+      @confirmed="updateBalances"
     />
     <small role="status">{{ error || (account ? network : '') }}</small>
   </div>

@@ -22,7 +22,7 @@ function openDialog(dialog: HTMLDialogElement | null) {
   </nav>
 
   <dialog ref="history" aria-labelledby="history-title">
-    <h2 id="history-title" tabindex="-1" autofocus>История раундов</h2>
+    <h2 id="history-title" tabindex="-1" autofocus>История за сеанс</h2>
     <p v-if="!rounds.length">Раундов пока нет. Выбери стол в игровом зале.</p>
     <ol v-else class="rounds" reversed>
       <li v-for="(round, index) in rounds" :key="rounds.length - index">
@@ -38,14 +38,11 @@ function openDialog(dialog: HTMLDialogElement | null) {
 
   <dialog ref="fairness" aria-labelledby="fairness-title">
     <h2 id="fairness-title" tabindex="-1" autofocus>Как проверить раунд</h2>
-    <p>
-      Сейчас результат случайно выбирает браузер. Проверки через контракт пока нет. Вот как она
-      будет устроена.
-    </p>
+    <p>Без кошелька исход выбирает браузер. В сети 31337 результат рассчитывает контракт.</p>
     <ol>
       <li>До ставки крупье публикует хеш секретного числа.</li>
       <li>После ставки крупье раскрывает число. Его хеш должен совпасть с опубликованным.</li>
-      <li>Игрок сможет пересчитать результат раунда и сравнить его с результатом контракта.</li>
+      <li>Перед показом результата приложение сверяет исход и выплату с данными контракта.</li>
     </ol>
     <form method="dialog"><button>Вернуться в зал</button></form>
   </dialog>

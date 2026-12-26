@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, watch, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import {
-  balance,
-  balanceText,
+  balance as localBalance,
+  balanceText as localText,
   formatChips,
   multiplier,
   play,
@@ -12,6 +12,13 @@ import {
   stakes,
   type Game,
 } from '../demo'
+import {
+  connected,
+  connection,
+  contractChips,
+  refreshingChips,
+  useContractGame,
+} from '../useContractGame'
 import DiceRoll from './DiceRoll.vue'
 import CoinFlip from './CoinFlip.vue'
 import RouletteWheel from './RouletteWheel.vue'
@@ -30,25 +37,65 @@ const progress = {
   roulette: 'Колесо вращается…',
 }
 const animating = ref(false)
+const { busy, waiting, notice, playContract, ticket } = useContractGame(game)
+const locked = computed(() => animating.value || busy.value || waiting.value)
+const balance = computed(() =>
+  connected.value ? Number(contractChips.value ?? 0n) : localBalance.value,
+)
+const balanceText = computed(() =>
+  connected.value ? (contractChips.value?.toLocaleString('ru-RU') ?? '…') : localText.value,
+)
 const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
 const amountText = ref(balance.value >= 25 ? '25' : '')
+watch(
+  ticket,
+  (saved) => {
+    if (!saved) return
+    amountText.value = String(saved.stake)
+    choice.value = saved.choice
+  },
+  { immediate: true },
+)
 const stake = computed(() => (/^\d+$/.test(amountText.value) ? Number(amountText.value) : NaN))
 const factor = computed(() => multiplier(game, choice.value))
 const error = computed(() =>
-  balance.value && !animating.value ? stakeError(stake.value, factor.value) : '',
+  balance.value && !locked.value ? stakeError(stake.value, factor.value, balance.value) : '',
 )
 const message = ref('')
+const launchBlocked = computed(
+  () =>
+    busy.value ||
+    animating.value ||
+    (!waiting.value && (refreshingChips.value || !balance.value || !!error.value)),
+)
 
 function selectAmount(amount: number) {
   amountText.value = String(amount)
   message.value = ''
 }
 
+function waitForResult() {
+  coin.value?.wait()
+  firstDie.value?.wait()
+  secondDie.value?.wait(1.17)
+  wheel.value?.wait()
+}
+
 async function playRound() {
-  if (animating.value || error.value) return
-  const round = play(game, choice.value, stake.value)
-  if (!round) return
+  if (launchBlocked.value) return
+  message.value = ''
+  const round = connected.value
+    ? await playContract(choice.value, stake.value, waitForResult)
+    : play(game, choice.value, stake.value)
+  if (!round) {
+    coin.value?.reset()
+    firstDie.value?.reset()
+    secondDie.value?.reset()
+    wheel.value?.reset()
+    return
+  }
+  if (connected.value) rounds.value.unshift(round)
   const animation =
     coin.value?.flip(round.result === game.options[1]) ??
     (round.dice && firstDie.value && secondDie.value
@@ -65,7 +112,7 @@ async function playRound() {
     if (!completed) return
   }
   const sign = round.change > 0 ? '+' : ''
-  message.value = `Раунд №${rounds.value.length} · ${round.result} · ${sign}${formatChips(round.change)}`
+  message.value = `Раунд №${round.id} · ${round.result} · ${sign}${formatChips(round.change)}`
   if (!balance.value) {
     await nextTick()
     status.value?.focus()
@@ -110,10 +157,11 @@ onMounted(() => table.value?.showModal())
       <form method="dialog"><button aria-label="Закрыть стол">×</button></form>
       <div class="controls">
         <div class="balance">
-          Локальный баланс <strong>{{ animating ? '…' : balanceText }}</strong>
+          {{ connected ? 'Фишки в контракте' : 'Локальный баланс' }}
+          <strong>{{ animating ? '…' : balanceText }}</strong>
         </div>
         <p>{{ game.rules }}</p>
-        <fieldset :disabled="animating || !balance" @change="message = ''">
+        <fieldset :disabled="locked || !balance" @change="message = ''">
           <legend>Твой выбор</legend>
           <div class="options">
             <label v-for="option in game.options" :key="option">
@@ -124,7 +172,7 @@ onMounted(() => table.value?.showModal())
             </label>
           </div>
         </fieldset>
-        <fieldset :disabled="animating || !balance">
+        <fieldset :disabled="locked || !balance">
           <legend id="stake-label">Ставка в фишках</legend>
           <input
             v-model="amountText"
@@ -150,32 +198,49 @@ onMounted(() => table.value?.showModal())
             </button>
           </div>
           <small id="stake-hint" aria-live="polite" :class="{ error: !!error }">{{
-            error ||
-            (balance && !animating ? 'Выплата при выигрыше — ' + formatChips(stake * factor) : '')
+            waiting || busy
+              ? ''
+              : error ||
+                (balance && !animating
+                  ? 'Выплата при выигрыше — ' + formatChips(stake * factor)
+                  : '')
           }}</small>
         </fieldset>
         <button
           class="launch"
           type="button"
-          :disabled="!animating && !balance"
-          :aria-disabled="animating || !balance || !!error"
+          :disabled="!locked && !balance"
+          :aria-disabled="launchBlocked"
           @click="playRound"
         >
           {{
-            animating
-              ? game.id === 'roulette'
-                ? 'Вращение…'
-                : 'Бросок…'
-              : error || !balance
-                ? game.action
-                : game.action + ' · ' + stake
+            busy
+              ? 'Ожидание…'
+              : waiting
+                ? 'Проверить ставку'
+                : animating
+                  ? game.id === 'roulette'
+                    ? 'Вращение…'
+                    : 'Бросок…'
+                  : error || !balance
+                    ? game.action
+                    : game.action + ' · ' + stake
           }}
         </button>
         <small ref="status" role="status" tabindex="-1"
-          >{{ message }}
-          <span v-if="!balance && !animating">Фишки закончились.</span>
+          >{{ message || notice }}
+          <span v-if="connected && !connection">Выбери сеть 31337.</span>
+          <span v-else-if="connected && (contractChips === undefined || refreshingChips) && !locked"
+            >Ожидаем баланс.</span
+          >
+          <span v-else-if="!balance && !locked">Фишки закончились.</span>
         </small>
-        <button v-if="!balance && !animating" class="restart" type="button" @click="startOver">
+        <button
+          v-if="!connected && !balance && !animating"
+          class="restart"
+          type="button"
+          @click="startOver"
+        >
           Начать заново
         </button>
       </div>

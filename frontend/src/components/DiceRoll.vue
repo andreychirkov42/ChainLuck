@@ -5,7 +5,7 @@ import { useAnimation } from '../useAnimation'
 type Vector = [number, number, number]
 
 const canvas = useTemplateRef<HTMLCanvasElement>('dice')
-const animate = useAnimation()
+const { animate, loop, stop } = useAnimation()
 const halfSize = 74
 const quarter = Math.PI / 2
 const poses: Record<number, [number, number]> = {
@@ -106,22 +106,45 @@ function bounce(t: number) {
   return (0.04 * 4 * (t - 0.9) * (1 - t)) / 0.1 ** 2
 }
 
+let flight: Vector | undefined
+function reset() {
+  stop()
+  flight = undefined
+  draw(...poses[face]!, 0)
+}
+function wait(speed = 1) {
+  const [x, z] = poses[face]!
+  loop((seconds) => {
+    const t = seconds * speed
+    const turn = Math.PI * 2
+    flight = [x - ((t * 12) % turn), z - ((t * 7) % turn), 0.8 * Math.abs(Math.sin(t * 4))]
+    draw(...flight)
+  })
+}
 function roll(result: number) {
-  const [fromX, fromZ] = poses[face]!
+  const moving = !!flight
+  const [fromX, fromZ, height] = flight ?? [...poses[face]!, 0]
+  flight = undefined
   const [toX, toZ] = poses[result]!
   face = result
-  return animate(1350, (t) => {
+  const turn = 2 * Math.PI
+  function travel(delta: number, turns: number) {
+    return moving ? turn + (((delta % turn) + turn) % turn) : delta + turns * turn
+  }
+  const pitch = travel(fromX - toX, 2)
+  const tilt = travel(fromZ - toZ, 1)
+  return animate(moving ? 950 : 1350, (t) => {
     const remaining = (1 - t) ** 1.65
     draw(
-      toX + (fromX - toX + 4 * Math.PI) * remaining,
-      toZ + (fromZ - toZ + 2 * Math.PI) * remaining,
-      bounce(t),
+      toX + pitch * remaining,
+      toZ + tilt * remaining,
+      height * (1 - t) + (1 - height) * bounce(t),
     )
   })
 }
 
 onMounted(() => draw(...poses[face]!, 0))
-defineExpose({ roll })
+defineExpose({ roll, wait, reset })
 </script>
 
 <template>

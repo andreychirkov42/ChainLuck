@@ -11,6 +11,7 @@ const props = defineProps<{
   chainId: string
   chips: bigint | undefined
   wei: bigint | undefined
+  refreshing: boolean
 }>()
 const emit = defineEmits<{ confirmed: [] }>()
 const casino = new Interface([
@@ -45,7 +46,8 @@ function onClose() {
 const amount = computed(() => (/^\d{1,64}$/.test(input.value) ? BigInt(input.value) : 0n))
 const value = computed(() => amount.value * price)
 const validation = computed(() => {
-  if (props.chips === undefined || props.wei === undefined) return 'Дождись обновления балансов.'
+  if (props.refreshing || props.chips === undefined || props.wei === undefined)
+    return 'Дождись обновления балансов.'
   if (!amount.value) return 'Введи целое число фишек от 1.'
   if (!depositing.value && amount.value > props.chips) return 'Недостаточно фишек.'
   if (props.wei === 0n || (depositing.value && value.value >= props.wei))
