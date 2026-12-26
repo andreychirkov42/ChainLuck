@@ -15,7 +15,8 @@ contract ChainLuckPaymentsTest is Test {
     bytes32 private constant WIN_SEED = bytes32(uint(4));
     bytes32 private constant SECOND_WIN_SEED = bytes32(uint(2));
 
-    uint private constant CHIP_VALUE = 0.001 ether;
+    uint private constant CHIP_VALUE = 0.0001 ether;
+    uint private constant MIN_BET_CHIPS = 20;
     uint private constant INITIAL_BANK = 10 ether;
     uint private constant INITIAL_PLAYER_BALANCE = 5 ether;
     uint private constant CROUPIER_BALANCE = 10 ether;
@@ -43,8 +44,8 @@ contract ChainLuckPaymentsTest is Test {
         vm.prank(PLAYER);
         game.deposit{value: 0.9 ether}();
         uint id = _place(PLAYER, SECRET, WIN_SEED, 0.1 ether);
-        assertEq(game.chips(PLAYER), 900);
-        assertEq(game.reserved(), 0.2 ether);
+        assertEq(game.chips(PLAYER), 9000);
+        assertEq(game.reserved(), 0.195 ether);
         (,,, uint deadline,,,) = game.bets(id);
 
         vm.startPrank(PLAYER);
@@ -64,7 +65,7 @@ contract ChainLuckPaymentsTest is Test {
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 1 ether);
         assertEq(address(game).balance, INITIAL_BANK + 1 ether);
         assertEq(game.reserved(), 0);
-        assertEq(game.chips(PLAYER), 1000);
+        assertEq(game.chips(PLAYER), 10000);
         assertEq(game.totalCredits(), 1 ether);
     }
 
@@ -77,7 +78,7 @@ contract ChainLuckPaymentsTest is Test {
         game.refund(id);
 
         _assertStatus(id, ChainLuck.BetStatus.ACTIVE);
-        assertEq(game.reserved(), 2 ether);
+        assertEq(game.reserved(), 1.95 ether);
         assertEq(OTHER.balance, INITIAL_PLAYER_BALANCE);
     }
 
@@ -91,8 +92,8 @@ contract ChainLuckPaymentsTest is Test {
         vm.stopPrank();
     }
 
-    function testFuzzRefundBlocksSecondRefundAndReveal(uint96 rawChips) public {
-        uint stake = bound(uint(rawChips), 1, INITIAL_PLAYER_BALANCE / CHIP_VALUE);
+    function testFuzzRefundBlocksSecondRefundAndReveal(uint rawChips) public {
+        uint stake = bound(rawChips, MIN_BET_CHIPS, INITIAL_PLAYER_BALANCE / CHIP_VALUE);
         uint amount = stake * CHIP_VALUE;
         uint id = _place(PLAYER, SECRET, WIN_SEED, amount);
         _expire(id);
@@ -125,7 +126,7 @@ contract ChainLuckPaymentsTest is Test {
         vm.expectRevert(ChainLuck.BetNotActive.selector);
         vm.prank(PLAYER);
         game.refund(id);
-        assertEq(game.credits(PLAYER), 2 ether);
+        assertEq(game.credits(PLAYER), 1.95 ether);
     }
 
     function testRefundAndWithdrawalLeaveOtherReserveIntact() public {
@@ -139,15 +140,15 @@ contract ChainLuckPaymentsTest is Test {
         vm.startPrank(PLAYER);
         game.refund(second);
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 3 ether);
-        assertEq(game.credits(PLAYER), 4 ether);
-        assertEq(game.totalCredits(), 4 ether);
-        assertEq(game.reserved(), 6 ether);
+        assertEq(game.credits(PLAYER), 3.95 ether);
+        assertEq(game.totalCredits(), 3.95 ether);
+        assertEq(game.reserved(), 5.85 ether);
 
-        game.withdraw(4000);
+        game.withdraw(39500);
         vm.stopPrank();
-        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 1 ether);
+        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 0.95 ether);
         assertEq(game.totalCredits(), 0);
-        assertEq(game.reserved(), 6 ether);
+        assertEq(game.reserved(), 5.85 ether);
         _assertStatus(third, ChainLuck.BetStatus.ACTIVE);
     }
 
@@ -160,11 +161,11 @@ contract ChainLuckPaymentsTest is Test {
         vm.expectEmit(true, false, false, true, address(game));
         emit Withdrawn(PLAYER, 0.25 ether);
         vm.prank(PLAYER);
-        game.withdraw(250);
+        game.withdraw(2500);
 
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 0.75 ether);
-        assertEq(game.chips(PLAYER), 750);
-        assertEq(game.chips(OTHER), 2000);
+        assertEq(game.chips(PLAYER), 7500);
+        assertEq(game.chips(OTHER), 20000);
         assertEq(game.totalCredits(), 2.75 ether);
         assertEq(address(game).balance, INITIAL_BANK + 2.75 ether);
     }
@@ -175,10 +176,10 @@ contract ChainLuckPaymentsTest is Test {
         vm.expectRevert(ChainLuck.ZeroValue.selector);
         game.withdraw(0);
         vm.expectRevert(ChainLuck.InsufficientBalance.selector);
-        game.withdraw(1001);
+        game.withdraw(10001);
         vm.stopPrank();
 
-        assertEq(game.chips(PLAYER), 1000);
+        assertEq(game.chips(PLAYER), 10000);
         assertEq(game.totalCredits(), 1 ether);
         assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE - 1 ether);
     }
@@ -189,24 +190,24 @@ contract ChainLuckPaymentsTest is Test {
         game.reveal(first, SECRET);
         game.reveal(second, SECOND_SECRET);
 
-        assertEq(game.totalCredits(), 6 ether);
+        assertEq(game.totalCredits(), 5.85 ether);
         vm.expectEmit(true, false, false, true, address(game));
-        emit Withdrawn(PLAYER, 2 ether);
+        emit Withdrawn(PLAYER, 1.95 ether);
         vm.prank(PLAYER);
-        game.withdraw(2000);
+        game.withdraw(19500);
 
-        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 1 ether);
+        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 0.95 ether);
         assertEq(game.credits(PLAYER), 0);
-        assertEq(game.credits(OTHER), 4 ether);
-        assertEq(game.totalCredits(), 4 ether);
+        assertEq(game.credits(OTHER), 3.9 ether);
+        assertEq(game.totalCredits(), 3.9 ether);
 
         vm.expectRevert(ChainLuck.InsufficientBalance.selector);
         vm.prank(PLAYER);
         game.withdraw(1);
 
         vm.prank(OTHER);
-        game.withdraw(4000);
-        assertEq(OTHER.balance, INITIAL_PLAYER_BALANCE + 2 ether);
+        game.withdraw(39000);
+        assertEq(OTHER.balance, INITIAL_PLAYER_BALANCE + 1.9 ether);
         assertEq(game.totalCredits(), 0);
     }
 
@@ -215,11 +216,11 @@ contract ChainLuckPaymentsTest is Test {
         uint second = _place(PLAYER, SECOND_SECRET, SECOND_WIN_SEED, 2 ether);
         game.reveal(first, SECRET);
         game.reveal(second, SECOND_SECRET);
-        assertEq(game.credits(PLAYER), 6 ether);
+        assertEq(game.credits(PLAYER), 5.85 ether);
 
         vm.prank(PLAYER);
-        game.withdraw(6000);
-        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 3 ether);
+        game.withdraw(58500);
+        assertEq(PLAYER.balance, INITIAL_PLAYER_BALANCE + 2.85 ether);
         assertEq(game.credits(PLAYER), 0);
         assertEq(game.totalCredits(), 0);
     }
@@ -231,16 +232,16 @@ contract ChainLuckPaymentsTest is Test {
         game.refund(id);
         _assertStatus(id, ChainLuck.BetStatus.REFUNDED);
         assertEq(game.reserved(), 0);
-        assertEq(game.chips(address(this)), 1000);
+        assertEq(game.chips(address(this)), 10000);
         assertEq(address(this).balance, CROUPIER_BALANCE - 1 ether);
 
         vm.expectRevert(ChainLuck.TransferFailed.selector);
-        game.withdraw(1000);
+        game.withdraw(10000);
         assertEq(game.credits(address(this)), 1 ether);
         assertEq(game.totalCredits(), 1 ether);
 
         rejectPayment = false;
-        game.withdraw(1000);
+        game.withdraw(10000);
         assertEq(address(this).balance, CROUPIER_BALANCE);
         assertEq(game.totalCredits(), 0);
     }
@@ -251,23 +252,23 @@ contract ChainLuckPaymentsTest is Test {
 
         rejectPayment = true;
         vm.expectRevert(ChainLuck.TransferFailed.selector);
-        game.withdraw(2000);
+        game.withdraw(19500);
         vm.expectRevert(ChainLuck.TransferFailed.selector);
-        game.withdraw(400);
-        assertEq(game.credits(address(this)), 2 ether);
-        assertEq(game.totalCredits(), 2 ether);
+        game.withdraw(4000);
+        assertEq(game.credits(address(this)), 1.95 ether);
+        assertEq(game.totalCredits(), 1.95 ether);
         assertEq(address(this).balance, CROUPIER_BALANCE - 1 ether);
 
         rejectPayment = false;
-        game.withdraw(400);
-        assertEq(creditAtReceipt, 1.6 ether);
-        assertEq(game.chips(address(this)), 1600);
-        assertEq(game.totalCredits(), 1.6 ether);
+        game.withdraw(4000);
+        assertEq(creditAtReceipt, 1.55 ether);
+        assertEq(game.chips(address(this)), 15500);
+        assertEq(game.totalCredits(), 1.55 ether);
         assertEq(address(this).balance, CROUPIER_BALANCE - 0.6 ether);
 
-        game.withdraw(1600);
+        game.withdraw(15500);
         assertEq(creditAtReceipt, 0);
-        assertEq(address(this).balance, CROUPIER_BALANCE + 1 ether);
+        assertEq(address(this).balance, CROUPIER_BALANCE + 0.95 ether);
         assertEq(game.totalCredits(), 0);
     }
 
