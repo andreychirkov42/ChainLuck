@@ -2,6 +2,7 @@
 import { onMounted, useTemplateRef } from 'vue'
 import { useAnimation } from '../useAnimation'
 
+const { preview } = defineProps<{ preview?: 'heads' | 'tails' }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('coin')
 const ink = '#103e34'
 const gold = '#ffda86'
@@ -26,16 +27,20 @@ function draw(angle: number, height: number) {
 
   ctx.clearRect(0, 0, 1200, 828)
   ctx.save()
-  ctx.translate(600, 414)
-  ctx.scale(2, 2)
-  ctx.fillStyle = 'rgba(0, 20, 15, ' + (0.45 - height * 0.3) + ')'
-  ctx.beginPath()
-  ctx.ellipse(0, 149, 109 - height * 40, 11, 0, 0, Math.PI * 2)
-  ctx.fill()
-
+  if (preview) {
+    ctx.translate(64, 64)
+    ctx.scale(0.54, 0.54)
+  } else {
+    ctx.translate(600, 414)
+    ctx.scale(2, 2)
+    ctx.fillStyle = 'rgba(0, 20, 15, ' + (0.45 - height * 0.3) + ')'
+    ctx.beginPath()
+    ctx.ellipse(0, 149, 109 - height * 40, 11, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
   const tilt = Math.cos(angle)
   const edge = 14 * Math.abs(Math.sin(angle))
-  ctx.translate(0, 26 - height * tossHeight)
+  if (!preview) ctx.translate(0, 26 - height * tossHeight)
   ctx.rotate(0.13 * Math.sin(angle / 2) * height)
   const metal = ctx.createLinearGradient(-90, -100, 90, 100)
   metal.addColorStop(0, '#bd6f29')
@@ -123,12 +128,17 @@ function flip(toTails: boolean) {
   return animate(durationMs, (t) => draw(start + rotation * t, 4 * t * (1 - t)))
 }
 
-onMounted(() => draw(0, 0))
+onMounted(() => draw(preview === 'tails' ? Math.PI : 0, 0))
 defineExpose({ flip, wait, reset })
 </script>
 
 <template>
-  <canvas ref="coin" width="1200" height="828" aria-hidden="true"></canvas>
+  <canvas
+    ref="coin"
+    :width="preview ? 128 : 1200"
+    :height="preview ? 128 : 828"
+    aria-hidden="true"
+  ></canvas>
 </template>
 
 <style scoped>

@@ -116,6 +116,9 @@ export async function readHistory(provider: Eip1193Provider, account: string) {
     if (entries.some((entry) => entry.block > snapshotBlock)) throw new Error()
     return entries
   }
+  const data = abi.encodeFunctionData('CHIP_VALUE')
+  const price = await readRpc(provider, 'eth_call', [{ to: contract, data }, toBlock])
+  if (abi.decodeFunctionResult('CHIP_VALUE', price)[0] !== chip) throw new Error()
   const player = getAddress(account)
   const topics = abi.encodeFilterTopics('BetPlaced', [null, player])
   const entries = await events([

@@ -4,7 +4,9 @@ import {
   balance as localBalance,
   balanceText as localText,
   formatChips,
-  multiplier,
+  minimumStake,
+  payoutRate,
+  payoutChips,
   play,
   restart,
   stakeError,
@@ -46,7 +48,8 @@ const balanceText = computed(() =>
 )
 const status = useTemplateRef<HTMLElement>('status')
 const choice = ref(game.options[0])
-const amountText = ref(balance.value >= 25 ? '25' : '')
+const belowMinimum = computed(() => balance.value < minimumStake)
+const amountText = ref(belowMinimum.value ? '' : String(Math.min(balance.value, 25)))
 watch(
   ticket,
   (saved) => {
@@ -57,16 +60,16 @@ watch(
   { immediate: true },
 )
 const stake = computed(() => (/^\d+$/.test(amountText.value) ? Number(amountText.value) : NaN))
-const factor = computed(() => multiplier(game, choice.value))
+const rate = computed(() => payoutRate(game, choice.value))
 const error = computed(() =>
-  balance.value && !locked.value ? stakeError(stake.value, factor.value, balance.value) : '',
+  !belowMinimum.value && !locked.value ? stakeError(stake.value, rate.value, balance.value) : '',
 )
 const message = ref('')
 const launchBlocked = computed(
   () =>
     busy.value ||
     animating.value ||
-    (!waiting.value && (refreshingChips.value || !balance.value || !!error.value)),
+    (!waiting.value && (refreshingChips.value || belowMinimum.value || !!error.value)),
 )
 
 function selectAmount(amount: number) {
@@ -111,7 +114,7 @@ async function playRound() {
   }
   const sign = round.change > 0 ? '+' : ''
   message.value = `Раунд №${round.id} · ${round.result} · ${sign}${formatChips(round.change)}`
-  if (!balance.value) {
+  if (belowMinimum.value) {
     await nextTick()
     status.value?.focus()
   }
@@ -159,19 +162,25 @@ onMounted(() => table.value?.showModal())
           <strong>{{ animating ? '…' : balanceText }}</strong>
         </div>
         <p>{{ game.rules }}</p>
-        <fieldset :disabled="locked || !balance" @change="message = ''">
+        <fieldset :disabled="locked || belowMinimum" @change="message = ''">
           <legend>Твой выбор</legend>
           <div class="options">
             <label v-for="option in game.options" :key="option">
               <input v-model="choice" type="radio" name="choice" :value="option" />
-              <span
-                >{{ option }}<b>×{{ multiplier(game, option) }}</b></span
-              >
+              <span :class="{ side: game.id === 'coin' }">
+                <CoinFlip
+                  v-if="game.id === 'coin'"
+                  class="mini"
+                  :preview="option === game.options[0] ? 'heads' : 'tails'"
+                />
+                {{ option }}
+                <b>×{{ (payoutRate(game, option) / 100).toLocaleString('ru-RU') }}</b>
+              </span>
             </label>
           </div>
         </fieldset>
-        <fieldset :disabled="locked || !balance">
-          <legend id="stake-label">Ставка в фишках</legend>
+        <fieldset :disabled="locked || belowMinimum">
+          <legend id="stake-label">Ставка в фишках (от {{ minimumStake }})</legend>
           <input
             v-model="amountText"
             class="amount"
@@ -199,15 +208,16 @@ onMounted(() => table.value?.showModal())
             waiting || busy
               ? ''
               : error ||
-                (balance && !animating
-                  ? 'Выплата при выигрыше — ' + formatChips(stake * factor)
+                (!belowMinimum && !locked
+                  ? 'Выплата при выигрыше — ' +
+                    formatChips(Number(payoutChips(BigInt(stake), rate)))
                   : '')
           }}</small>
         </fieldset>
         <button
           class="launch"
           type="button"
-          :disabled="!locked && !balance"
+          :disabled="!locked && belowMinimum"
           :aria-disabled="launchBlocked"
           @click="playRound"
         >
@@ -220,7 +230,7 @@ onMounted(() => table.value?.showModal())
                   ? game.id === 'roulette'
                     ? 'Вращение…'
                     : 'Бросок…'
-                  : error || !balance
+                  : error || belowMinimum
                     ? game.action
                     : game.action + ' · ' + stake
           }}
@@ -231,10 +241,12 @@ onMounted(() => table.value?.showModal())
           <span v-else-if="connected && (contractChips === undefined || refreshingChips) && !locked"
             >Ожидаем баланс.</span
           >
-          <span v-else-if="!balance && !locked">Фишки закончились.</span>
+          <span v-else-if="belowMinimum && !locked"
+            >Минимальная ставка — {{ minimumStake }} фишек.</span
+          >
         </small>
         <button
-          v-if="!connected && !balance && !animating"
+          v-if="!connected && belowMinimum && !animating"
           class="restart"
           type="button"
           @click="startOver"
@@ -382,6 +394,17 @@ label span {
   border-radius: 5px;
   font-weight: 600;
 }
+.side {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: 6px;
+  padding: 5px;
+}
+.side .mini {
+  grid-row: span 2;
+  width: 28px;
+  pointer-events: none;
+}
 .amount,
 .preset {
   border: 1px solid #897052;
@@ -404,7 +427,7 @@ label span {
   min-height: 1.45em;
 }
 .preset {
-  flex: 1 0 3.5em;
+  flex: 1 0 2.8em;
   background: transparent;
   cursor: pointer;
 }
