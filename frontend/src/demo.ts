@@ -22,7 +22,8 @@ type Round = {
 
 const initialBalance = 1000
 export const redNumbers = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
-export const stakes = [25, 50, 100, 250]
+export const minimumStake = 20
+export const stakes = [minimumStake, 25, 50, 100, 250]
 export const balance = ref(initialBalance)
 export const balanceText = computed(() => formatChips(balance.value))
 export const rounds = ref<Round[]>([])
@@ -35,21 +36,24 @@ export function formatChips(amount: number) {
   return amount.toLocaleString('ru-RU') + ' ' + unit
 }
 
-export function stakeError(stake: number, factor: number, available = balance.value) {
-  if (!Number.isSafeInteger(stake) || stake < 1) return 'Введи целое число от 1.'
+export function stakeError(stake: number, rate: number, available = balance.value) {
+  if (!Number.isSafeInteger(stake) || stake < minimumStake)
+    return 'Введи целое число от ' + minimumStake + '.'
   if (stake > available) return 'Ставка превышает баланс.'
-  if (
-    !Number.isSafeInteger(stake * factor) ||
-    !Number.isSafeInteger(available - stake + stake * factor)
-  )
+  const payout = Number(payoutChips(BigInt(stake), rate))
+  if (!Number.isSafeInteger(payout) || !Number.isSafeInteger(available - stake + payout))
     return 'Слишком большая сумма для расчёта. Уменьши ставку.'
   return ''
 }
 
-export function multiplier(game: Game, choice: string) {
-  if (game.id === 'roulette' && choice === game.options[2]) return 36
-  if (game.id === 'dice' && choice === game.options[2]) return 5
-  return 2
+export function payoutRate(game: Game, choice: string) {
+  if (game.id === 'coin') return 195
+  if (game.id === 'dice') return choice === game.options[2] ? 585 : 235
+  return choice === game.options[2] ? 3600 : 200
+}
+
+export function payoutChips(stake: bigint, rate: number) {
+  return (stake * BigInt(rate)) / 100n
 }
 
 export function outcomeFor(game: Game, random: bigint) {
@@ -72,14 +76,14 @@ export function outcomeFor(game: Game, random: bigint) {
 }
 
 export function play(game: Game, choice: string, stake: number) {
-  const factor = multiplier(game, choice)
-  if (!game.options.includes(choice) || stakeError(stake, factor)) return
+  const rate = payoutRate(game, choice)
+  if (!game.options.includes(choice) || stakeError(stake, rate)) return
   const possibilities = { coin: 2, dice: 36, roulette: 37 }
   const { outcome, result, dice, sector } = outcomeFor(
     game,
     BigInt(Math.floor(Math.random() * possibilities[game.id])),
   )
-  const payout = choice === outcome ? stake * factor : 0
+  const payout = choice === outcome ? Number(payoutChips(BigInt(stake), rate)) : 0
   const change = payout - stake
   balance.value += change
   const round = { game: game.name, choice, stake, result, change }
@@ -88,7 +92,7 @@ export function play(game: Game, choice: string, stake: number) {
 }
 
 export function restart() {
-  if (balance.value !== 0) return
+  if (balance.value >= minimumStake) return
   balance.value = initialBalance
   rounds.value = []
 }

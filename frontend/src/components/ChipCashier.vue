@@ -2,6 +2,7 @@
 import { Interface, formatEther, getAddress, toQuantity, type Eip1193Provider } from 'ethers'
 import { computed, onBeforeUnmount, useTemplateRef } from 'vue'
 
+import { chip as price } from '../contractRounds'
 import { useChipOperation } from '../useChipOperation'
 
 const props = defineProps<{
@@ -21,7 +22,6 @@ const casino = new Interface([
   'event Deposited(address indexed player, uint256 amount)',
   'event Withdrawn(address indexed player, uint256 amount)',
 ])
-const price = 10n ** 15n
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const {
   depositing,
@@ -248,7 +248,7 @@ async function checkStatus() {
         aria-describedby="quote feedback"
         @input="clearResult"
       />
-      <small>1 фишка = 0,001 ETH</small>
+      <small>1 фишка = {{ eth(price) }}</small>
       <div id="quote">
         {{ depositing ? 'К оплате' : 'К получению' }} <strong>{{ eth(value) }}</strong>
       </div>

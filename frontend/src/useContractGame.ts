@@ -133,6 +133,11 @@ export function useContractGame(game: Game) {
 
   async function submit(player: Connection, choice: string, stake: number) {
     notice.value = 'Ищем открытый раунд…'
+    const [price] = await call('CHIP_VALUE')
+    if (price !== chip) {
+      notice.value = 'Стоимость фишки изменилась. Проверь адрес контракта.'
+      return
+    }
     const [last] = await call('roundCount')
     const searchDepth = 10n
     let id = BigInt(last)
