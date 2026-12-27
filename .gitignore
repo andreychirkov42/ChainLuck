@@ -10,6 +10,7 @@ contracts/coverage.json
 contracts/typechain-types/
 /contracts/out/
 /cache/
+/contracts/broadcast
 
 backend/bin/
 *.db

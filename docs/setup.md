@@ -23,27 +23,33 @@ anvil --host 127.0.0.1 --port 8545 --chain-id 31337
 
 Anvil выведет список тестовых аккаунтов. Аккаунт с индексом `(1)` будет крупье, а с аккаунта `(0)` отправьте игроку тестовые ETH.
 
-## Терминал 2. Контракт и крупье
+## ## Терминал 2. Контракт и крупье
 
-Разверните контракт от имени крупье и внесите в банк 100 тестовых ETH.
+Скрипт `Deploy.s.sol` разворачивает контракт ChainLuck от имени
+второго тестового аккаунта Anvil (1) и пополняет банк казино
+на 100 тестовых ETH.
 
 ```powershell
 Set-Location contracts
 $rpc = 'http://127.0.0.1:8545'
-if ((cast chain-id --rpc-url $rpc) -ne '31337') { throw 'Проверьте сеть Anvil' }
-$accounts = cast rpc --rpc-url $rpc eth_accounts | ConvertFrom-Json
-$dealer = $accounts[1]
-forge build
-$deployment = forge create src/ChainLuck.sol:ChainLuck --broadcast --unlocked --from $dealer --rpc-url $rpc --json | ConvertFrom-Json
-$casino = $deployment.deployedTo
-if ($casino -notmatch '^0x[0-9a-fA-F]{40}$') { throw 'Контракт не развёрнут' }
+
+forge script script/Deploy.s.sol:Deploy --rpc-url $rpc --unlocked --broadcast --slow
+
+if ($LASTEXITCODE -ne 0) { throw 'Ошибка развёртывания контракта' }
+
+$deployment = Get-Content -Raw 'broadcast/Deploy.s.sol/31337/run-latest.json' | ConvertFrom-Json
+$casino = $deployment.transactions[0].contractAddress
 $casino
-cast call $casino 'croupier()(address)' --rpc-url $rpc
-cast send $casino 'fund()' --value 100ether --from $dealer --unlocked --rpc-url $rpc
-cast balance $casino --ether --rpc-url $rpc
 ```
 
-Скопируйте адрес контракта из `$casino` для терминала 3. Проверьте, что `croupier()` вернул адрес `$dealer`, а баланс банка равен 100 ETH.
+После успешного выполнения скрипт выводит:
+
+- `CASINO_ADDRESS` — адрес контракта.
+- `CROUPIER` — адрес крупье.
+- `BANK_ETH` — начальный баланс банка в ETH.
+
+Дождитесь сообщения `ONCHAIN EXECUTION COMPLETE & SUCCESSFUL`.
+Скопируйте адрес контракта для терминала 3.
 
 В том же терминале запустите крупье. По запросу введите тестовый ключ **(1)** из раздела Private Keys в терминале 1. Не вводите ключ от своего кошелька.
 
